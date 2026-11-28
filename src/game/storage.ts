@@ -1,3 +1,5 @@
+import { LEVELS } from './levels.ts';
+
 const KEY = 'nvim-trainer:progress';
 
 interface Progress {
@@ -7,14 +9,23 @@ interface Progress {
   completed: number[];
 }
 
+function isLevelIndex(n: unknown): n is number {
+  return Number.isInteger(n) && (n as number) >= 0 && (n as number) < LEVELS.length;
+}
+
+/** Saved progress is untrusted: a bad or stale index would leave the title screen blank. */
+function clampLevel(n: unknown): number {
+  return typeof n === 'number' && Number.isFinite(n) ? Math.min(Math.max(Math.trunc(n), 0), LEVELS.length - 1) : 0;
+}
+
 function load(): Progress {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return { highestUnlocked: 0, completed: [] };
     const parsed = JSON.parse(raw);
     return {
-      highestUnlocked: typeof parsed.highestUnlocked === 'number' ? parsed.highestUnlocked : 0,
-      completed: Array.isArray(parsed.completed) ? parsed.completed : [],
+      highestUnlocked: clampLevel(parsed.highestUnlocked),
+      completed: Array.isArray(parsed.completed) ? parsed.completed.filter(isLevelIndex) : [],
     };
   } catch {
     return { highestUnlocked: 0, completed: [] };
