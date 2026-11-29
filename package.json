@@ -12,11 +12,13 @@
     "preview": "vite preview",
     "playtest": "node scripts/playtest.mjs",
     "playtest:edge": "node scripts/playtest-edge.mjs",
-    "invariants": "node scripts/invariants.mjs"
+    "invariants": "node scripts/invariants.mjs",
+    "test": "vitest run"
   },
   "devDependencies": {
     "playwright": "^1.62.1",
     "typescript": "~6.0.2",
-    "vite": "^8.2.2"
+    "vite": "~8.2.6",
+    "vitest": "5.1.0"
   }
 }
