@@ -80,7 +80,7 @@ export class GameController {
     this.root.innerHTML = `
       <div id="hud"></div>
       <div id="grid" class="grid"></div>
-      <div id="message" class="message"></div>
+      <div id="message" class="message" role="status" aria-live="polite"></div>
       <div id="overlay" class="overlay hidden"></div>
       <div id="finder" class="finder hidden"></div>
     `;

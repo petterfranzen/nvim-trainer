@@ -26,8 +26,11 @@ function showTitle() {
   const levelButtons = hasProgress
     ? Array.from({ length: progress.highestUnlocked + 1 }, (_, i) => {
         const done = progress.completed.includes(i);
+        const mark = done
+          ? '<span aria-hidden="true">&#10003;</span><span class="visually-hidden">(completed)</span>'
+          : '';
         return `<button class="btn level-btn${done ? ' done' : ''}" data-level="${i}">
-          ${done ? '&#10003;' : ''} ${i + 1}. ${escapeHtml(LEVELS[i].title)}
+          ${mark} ${i + 1}. ${escapeHtml(LEVELS[i].title)}
         </button>`;
       }).join('')
     : '';

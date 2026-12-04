@@ -470,3 +470,27 @@ footer.hint-footer {
   margin-top: 1rem;
   text-align: center;
 }
+
+/* Visually hidden but available to screen readers (e.g. the "(completed)"
+   text that accompanies a done level's ✓ glyph). */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Honour a request for reduced motion: stop the blinking cursor and secret
+   tiles. Nothing else here animates, so this is the whole change. */
+@media (prefers-reduced-motion: reduce) {
+  .cell.secret,
+  .finder-cursor {
+    animation: none;
+  }
+}
