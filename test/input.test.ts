@@ -64,4 +64,14 @@ describe('InputBuffer', () => {
     buffer.handleKey('f');
     expect(buffer.displayBuffer).toBe('<space>f');
   });
+
+  it('clears a pending count when a broken chord swallows it', () => {
+    // '3' sets a count, 'g' starts the gg chord, 'x' breaks it. The count is
+    // dropped along with the stale sequence (pinned against the pre-split code).
+    const buffer = new InputBuffer();
+    expect(buffer.handleKey('3')).toBeNull();
+    expect(buffer.handleKey('g')).toBeNull();
+    expect(buffer.handleKey('x')).toBeNull();
+    expect(buffer.displayBuffer).toBe('');
+  });
 });
