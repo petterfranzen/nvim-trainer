@@ -178,6 +178,30 @@ describe('Engine - find motions (f{char}, t{char}, ;)', () => {
     expect(two().repeatFind(1)).toEqual({ kind: 'noop' });
   });
 
+  // `;` after a t skips the tile beside the cursor as a match, but a barrier
+  // there still ends the search. The `xG` past it must stay out of reach.
+  it.each([
+    ['a wall', '#'],
+    ['a closed door', 'D'],
+  ])('; after a t is stopped by %s right beside the cursor', (_name, barrier) => {
+    const e = new Engine(level(['##########', `#@.x.${barrier}.xG#`, '##########']), none);
+    expect(e.find('x', true, 1)).toEqual({ kind: 'moved' });
+    e.step(1, 0);
+    e.step(1, 0); // column 4, with the barrier at column 5
+    expect(e.state.player).toEqual({ x: 4, y: 1 });
+    expect(e.repeatFind(1)).toEqual({ kind: 'blocked' });
+    expect(e.state.player).toEqual({ x: 4, y: 1 });
+  });
+
+  it('; after a t never lands inside a wall right beside the cursor', () => {
+    const e = new Engine(level(['#########', '#@.x.#xG#', '#########']), none);
+    e.find('x', true, 1);
+    e.step(1, 0);
+    e.step(1, 0);
+    expect(e.repeatFind(1)).toEqual({ kind: 'blocked' });
+    expect(e.state.player).toEqual({ x: 4, y: 1 });
+  });
+
   it('; searches from the cursor, so walking back over a mark finds it again', () => {
     const e = two();
     e.find('x', false, 1); // onto the x at column 3

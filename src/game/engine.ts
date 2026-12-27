@@ -304,12 +304,14 @@ export class Engine {
    * again instead of sailing past it, and after a row change it searches the
    * row you are on now. A repeated t skips the tile right beside the cursor -
    * the character the last t stopped in front of - or it would land on the
-   * same tile twice.
+   * same tile twice. Skipped as a match only: a barrier there still blocks.
    */
   repeatFind(count: number): ActionResult {
     const last = this.state.lastFind;
     if (!last) return { kind: 'noop' };
-    const from = this.state.player.x + (last.before ? 2 : 1);
+    const beside = this.state.player.x + 1;
+    if (!isJumpPassable(this.row()[beside], this.abilities)) return { kind: 'blocked' };
+    const from = last.before ? beside + 1 : beside;
     return this.findFrom(last.char, last.before, count, from);
   }
 

@@ -59,12 +59,13 @@ it needs no server and no browser, importing the engine and level
 definitions directly and searching each level's whole state space to prove
 that (a) every level is solvable with the commands unlocked by the time it
 is reached, (b) no level can be completed with only the commands unlocked
-*before* it (its new command is genuinely required), and (c) a chasm or
-phase wall only yields to its own ability. The finds take an argument, so
-the search runs one action per motion x candidate character, and the level
-state carries the last find - two positions that differ only in what `;`
-would repeat are different states, and a search that merged them would be
-unsound.
+*before* it (its new command is genuinely required), (c) a chasm or
+phase wall only yields to its own ability, and (d) replaying an older
+level with everything unlocked still takes its key or `<space>ff`. The
+finds take an argument, so the search runs one action per motion x
+candidate character, and the level state carries the last find - two
+positions that differ only in what `;` would repeat are different
+states, and a search that merged them would be unsound.
 
 `npm test` runs in Node with no browser: it unit-tests the fuzzy matcher
 (`fuzzy.ts`), the raw-keystroke parser (`input.ts`) and the engine's

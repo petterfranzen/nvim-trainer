@@ -22,7 +22,10 @@
 //      optional so reaching them by backtracking is still the reward it is;
 //   4. chasms and phase walls behave as designed at the tile level - a chasm
 //      blocks walking always and jumps until Far Jump; a phase wall blocks
-//      every motion until Phase, then none.
+//      every motion until Phase, then none;
+//   5. revisiting an older level with everything unlocked still does not get
+//      round its lock: the key is needed for its door, or <space>ff for its
+//      vault.
 //
 // Node runs the TypeScript sources directly (type stripping; Node >= 23.6, or
 // 22.6+ with --experimental-strip-types), so there is no build step:
@@ -254,6 +257,20 @@ function checkRequiredAbilities(id, spec) {
   }
 }
 
+// Unlocks persist, so an older level can be replayed with every later command.
+// checkLevel() never sees that: it stops at the commands a level is reached with.
+const REVISIT_REQUIRES = { 6: 'yy', 8: 'yy', 9: 'ff', 10: 'yy', 11: 'yy', 13: 'ff', 14: 'yy', 16: 'yy' };
+
+function checkRevisits() {
+  const all = unlockedUpTo(LEVELS.length - 1);
+  for (const [id, command] of Object.entries(REVISIT_REQUIRES)) {
+    const def = LEVELS[id - 1];
+    const { solvable, shortest } = explore(def, all.abilities, without(all.commands, command));
+    const bypass = solvable ? ` - bypassed by ${shortest.join(' ')}` : '';
+    check(!solvable, `L${def.id} "${def.title}": still requires ${command} with everything else unlocked${bypass}`);
+  }
+}
+
 function checkOptionalShafts() {
   const def = LEVELS[9];
   const own = unlockedUpTo(9);
@@ -304,6 +321,10 @@ function checkFindMotion() {
   check(findLanding(two, 1, (e) => { e.find('x', true, 1); return e.repeatFind(1); }).x === 4, '; repeats a t too (tx then ; reaches the next x\u2019s left edge)');
   check(findLanding(two, 1, (e) => e.find('Q', false, 1)).kind === 'blocked', 'a find for a character that is not there leaves you put');
   check(findLanding(probeRow('#@.#.x..G#'), 1, (e) => e.find('x', false, 1)).kind === 'blocked', 'a wall ends the search: f cannot find past it');
+  for (const [name, barrier] of [['wall', '#'], ['closed door', 'D']]) {
+    const beside = findLanding(probeRow(`#@.x.${barrier}.xG#`), 1, (e) => { e.find('x', true, 1); e.step(1, 0); e.step(1, 0); return e.repeatFind(1); });
+    check(beside.kind === 'blocked' && beside.x === 4, `; after a t is stopped by a ${name} right beside the player`);
+  }
   check(findLanding(two, 1, (e) => e.repeatFind(1)).kind === 'noop', '; with no previous find does nothing');
 }
 
@@ -323,6 +344,9 @@ function main() {
   section('== chasm and phase-wall gates ==');
   for (const [id, spec] of Object.entries(REQUIRES)) checkRequiredAbilities(id, spec);
   checkOptionalShafts();
+
+  section('== revisits with everything unlocked ==');
+  checkRevisits();
 
   section('== chasm tile behaviour ==');
   checkChasmTiles();
