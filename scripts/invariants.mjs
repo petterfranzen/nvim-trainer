@@ -53,7 +53,9 @@ const ACTIONS = {
 };
 
 // Commands that are not a motion a later level could be forced to require.
-// 'count' is a repeat-a-motion tip revealed on the final level.
+// 'count' is the repeat-a-motion tip level 17 hands over: it is an ordinary
+// unlock there, so like every other unlock it is simply in force from that
+// level on and never needs a "last level" special case.
 const NON_TEACHING = new Set(['count']);
 
 // ---------------------------------------------------------------------------
@@ -68,9 +70,6 @@ function unlockedUpTo(index) {
     for (const c of LEVELS[i].unlocks) commands.add(c);
     if (LEVELS[i].grantsAbility) abilities.add(LEVELS[i].grantsAbility);
   }
-  // The count tip is revealed on the last level and, like everything else,
-  // stays available afterwards.
-  if (index >= LEVELS.length - 1) commands.add('count');
   return { commands, abilities };
 }
 

@@ -298,16 +298,19 @@ export class Engine {
   }
 
   /**
-   * ;: repeats the last f/t find, `count` more occurrences on. The search
-   * resumes just after the character the previous find matched, not after
-   * the cursor - so `tx` then `;` reaches the next x's left edge instead of
-   * grinding against the x right in front of it. If the cursor has since
-   * wandered past that character, it resumes from where the cursor is.
+   * ;: repeats the last f/t find, `count` occurrences on. The search starts
+   * from the cursor, as Vim's repeat does, rather than from wherever the
+   * previous find happened to match: walk back over a mark and `;` finds it
+   * again instead of sailing past it, and after a row change it searches the
+   * row you are on now. A repeated t skips the tile right beside the cursor -
+   * the character the last t stopped in front of - or it would land on the
+   * same tile twice.
    */
   repeatFind(count: number): ActionResult {
     const last = this.state.lastFind;
     if (!last) return { kind: 'noop' };
-    return this.findFrom(last.char, last.before, count, Math.max(this.state.player.x, last.at) + 1);
+    const from = this.state.player.x + (last.before ? 2 : 1);
+    return this.findFrom(last.char, last.before, count, from);
   }
 
   private findFrom(char: string, before: boolean, count: number, from: number): ActionResult {
@@ -319,7 +322,7 @@ export class Engine {
       if (++seen < count) continue;
       const target = before ? x - 1 : x;
       if (target === this.state.player.x) break; // nowhere to move to
-      this.state.lastFind = { char, before, at: x };
+      this.state.lastFind = { char, before };
       this.state.player = { x: target, y: this.state.player.y };
       return this.arrive();
     }

@@ -177,4 +177,32 @@ describe('Engine - find motions (f{char}, t{char}, ;)', () => {
   it('; with no previous find is a no-op', () => {
     expect(two().repeatFind(1)).toEqual({ kind: 'noop' });
   });
+
+  it('; searches from the cursor, so walking back over a mark finds it again', () => {
+    const e = two();
+    e.find('x', false, 1); // onto the x at column 3
+    expect(e.state.player).toEqual({ x: 3, y: 1 });
+    e.step(-1, 0); // h, back to column 2
+    expect(e.repeatFind(1)).toEqual({ kind: 'moved' });
+    expect(e.state.player).toEqual({ x: 3, y: 1 }); // the mark just behind us, not the one at 5
+  });
+
+  it('; searches the row the cursor is on now, from where the cursor is', () => {
+    const e = new Engine(level([
+      '#######',
+      '#@.x..#',
+      '#.....#',
+      '#..x.x#',
+      '#######',
+    ]), none);
+    e.find('x', false, 1); // onto the x at (3, 1)
+    expect(e.state.player).toEqual({ x: 3, y: 1 });
+    e.step(0, 1);
+    e.step(0, 1); // down to row 3 ...
+    e.step(-1, 0);
+    e.step(-1, 0); // ... and back to column 1
+    expect(e.state.player).toEqual({ x: 1, y: 3 });
+    expect(e.repeatFind(1)).toEqual({ kind: 'moved' });
+    expect(e.state.player).toEqual({ x: 3, y: 3 }); // the mark just ahead, not the one at 5
+  });
 });

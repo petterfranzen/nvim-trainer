@@ -127,10 +127,6 @@ export class GameController {
       const ability = LEVELS[i].grantsAbility;
       if (ability) this.unlockedAbilities.add(ability);
     }
-    // The count-prefix trick is revealed as a bonus tip on reaching the
-    // final level, and (like everything else here) stays revealed once
-    // reached even when replaying an earlier one afterward.
-    if (ceiling >= LEVELS.length - 1) this.unlocked.add('count');
   }
 
   private onKeyDown(e: KeyboardEvent) {

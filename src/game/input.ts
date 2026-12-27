@@ -59,18 +59,26 @@ export class InputBuffer {
   }
 
   /**
-   * Consumes the key that follows an f/t as the find's target character,
-   * unconditionally: a command key, a digit or a space is still a valid
-   * target, exactly as in Vim (there, f<Space> works). Escape is the one
-   * exception - it cancels the pending find and does nothing else.
+   * Consumes the key that follows an f/t as the find's target character:
+   * a command key, a digit or a space is still a valid target, exactly as
+   * in Vim (there, f<Space> works). Escape is the one exception - it
+   * cancels the pending find and does nothing else.
+   *
+   * A key that isn't a single character - Shift, CapsLock, an arrow, an
+   * F-key - is not a target at all: on a real keyboard the Shift keydown
+   * always arrives before the shifted character it produces, so taking it
+   * would make t<Shift>G mean "find Shift" and run the G on its own. Those
+   * keys are ignored and the find stays open.
    */
   private takeFindTarget(key: string): ParsedCommand | null {
     const id = this.pendingFind!;
-    this.pendingFind = null;
     if (key === 'Escape') {
+      this.pendingFind = null;
       this.pendingCount = '';
       return null;
     }
+    if (key.length !== 1) return null;
+    this.pendingFind = null;
     return { id, count: this.consumeCount(), target: key };
   }
 

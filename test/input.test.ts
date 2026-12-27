@@ -108,6 +108,33 @@ describe('InputBuffer - the character finds f{char}, t{char} and ;', () => {
     expect(feed([';'])).toEqual([{ id: ';', count: 1 }]);
   });
 
+  it('reads the character after t, ignoring the Shift keydown a real keyboard sends first', () => {
+    const buffer = new InputBuffer();
+    expect(buffer.handleKey('t')).toBeNull();
+    expect(buffer.handleKey('Shift')).toBeNull(); // a modifier, not a character
+    expect(buffer.displayBuffer).toBe('t'); // ...so the find is still open
+    expect(buffer.handleKey('G')).toEqual({ id: 't', count: 1, target: 'G' });
+    expect(feed(['t', 'G'])).toEqual([null, { id: 't', count: 1, target: 'G' }]);
+  });
+
+  it('ignores any key that is not a single character while a find is pending', () => {
+    for (const key of ['Shift', 'CapsLock', 'ArrowRight', 'F5', 'Control']) {
+      const buffer = new InputBuffer();
+      buffer.handleKey('f');
+      expect(buffer.handleKey(key)).toBeNull();
+      expect(buffer.handleKey('X')).toEqual({ id: 'f', count: 1, target: 'X' });
+    }
+  });
+
+  it('still lets Escape cancel a pending find that has ignored a Shift', () => {
+    const buffer = new InputBuffer();
+    buffer.handleKey('f');
+    expect(buffer.handleKey('Shift')).toBeNull();
+    expect(buffer.handleKey('Escape')).toBeNull();
+    expect(buffer.displayBuffer).toBe('');
+    expect(buffer.handleKey('l')).toEqual({ id: 'l', count: 1 });
+  });
+
   it('shows the pending find in the buffer alongside its count', () => {
     const buffer = new InputBuffer();
     buffer.handleKey('3');

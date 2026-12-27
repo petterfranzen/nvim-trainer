@@ -148,6 +148,20 @@ async function main() {
   await page.waitForTimeout(50);
   assert((await page.locator('.moves').textContent()).includes('moves: 2'), '; repeats the find as one more move');
 
+  // Down the rest of the level with a real keyboard's Shift in the way:
+  // t<Shift>G must find G, not Shift, and stop one tile short of the goal.
+  for (const k of ['G', ';', 'G']) await page.keyboard.press(k);
+  await page.keyboard.press('t');
+  await page.keyboard.down('Shift');
+  await page.keyboard.press('G');
+  await page.keyboard.up('Shift');
+  await page.waitForTimeout(50);
+  assert((await page.locator('.moves').textContent()).includes('moves: 6'), 't with a Shift keydown in front of G finds G, not Shift');
+  await page.keyboard.press('l'); // one step on to the goal
+  await page.waitForSelector('.overlay-box');
+  const findOverlay = await page.locator('.overlay-box').textContent();
+  assert(findOverlay.includes('completed Vim Quest'), `level 18 finishes with f, ; and t (got "${findOverlay.slice(0, 60)}")`);
+
   await browser.close();
   console.log('\nALL EDGE-CASE CHECKS PASSED');
 }
