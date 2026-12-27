@@ -264,6 +264,14 @@ body {
   font-weight: 700;
 }
 
+/* A find marker (x): a plain walkable tile, lit up so f/t have something
+   visible to aim at. */
+.cell.marker {
+  background: #12233a;
+  color: #7fb4ff;
+  font-weight: 700;
+}
+
 .cell.hazard {
   background: #3a1414;
   color: var(--danger);

@@ -49,6 +49,7 @@ const ACTIONS = {
   dd: (e) => e.destroy(),
   yy: (e) => e.yank(),
   p: (e) => e.put(),
+  ';': (e) => e.repeatFind(1),
 };
 
 // Commands that are not a motion a later level could be forced to require.
@@ -115,12 +116,36 @@ function buildActions(def, commands) {
   const actions = [...commands]
     .filter((id) => ACTIONS[id])
     .map((id) => ({ id, label: id, run: ACTIONS[id] }));
-  if (!commands.has('ff')) return actions;
-  const warps = (def.files ?? []).map((file) => ({ id: 'ff', label: `ff->${file.name}`, run: (e) => e.warp(file.pos) }));
-  return [...actions, ...warps];
+  const finds = buildFindActions(def, commands);
+  const warps = commands.has('ff')
+    ? (def.files ?? []).map((file) => ({ id: 'ff', label: `ff->${file.name}`, run: (e) => e.warp(file.pos) }))
+    : [];
+  return [...actions, ...finds, ...warps];
 }
 
-const stateKey = (s) => JSON.stringify([s.player, s.hasItem, s.grid]);
+/**
+ * The character finds take an argument, so a search needs one action per
+ * (f or t) x (character the player could name) pair; the candidate set is
+ * every distinct tile character in the level except the walls ('#', which
+ * the player starts off standing on) and the start marker ('@').
+ *
+ * Counts need no actions of their own: '2fx' lands on the second x, which is
+ * exactly where 'fx' followed by ';' lands, and ';' is in the catalogue
+ * whenever f/t are unlocked - so the single-action find plus ';' already
+ * covers every count.
+ */
+function buildFindActions(def, commands) {
+  const finds = ['f', 't'].filter((id) => commands.has(id));
+  if (finds.length === 0) return [];
+  const chars = new Set(def.grid.join('').split('').filter((ch) => ch !== '#' && ch !== '@'));
+  const actions = [];
+  for (const ch of chars) {
+    for (const id of finds) actions.push({ id, label: `${id}->${ch}`, run: (e) => e.find(ch, id === 't', 1) });
+  }
+  return actions;
+}
+
+const stateKey = (s) => JSON.stringify([s.player, s.hasItem, s.grid, s.lastFind]);
 
 /** Records `state` as seen; true when it had not been reached before. */
 function isNewState(seen, state) {
@@ -264,6 +289,25 @@ function checkPhaseTiles() {
   check(probeSolvable(def, ['phase'], ['h', 'j', 'k', 'l']), 'after Phase, plain h/j/k/l alone cross the phase-wall row');
 }
 
+function findLanding(def, x, run) {
+  const engine = probeAt(def, [], x);
+  const kind = run(engine).kind;
+  return { kind, x: engine.state.player.x };
+}
+
+function checkFindMotion() {
+  // x sits at columns 3 and 5; the player starts at 1.
+  const two = probeRow('#@.x.x..G#');
+  check(findLanding(two, 1, (e) => e.find('x', false, 1)).x === 3, 'f{x} moves to the next x to the right');
+  check(findLanding(two, 1, (e) => e.find('x', false, 2)).x === 5, 'a count finds the Nth occurrence: 2fx reaches the second x');
+  check(findLanding(two, 1, (e) => e.find('x', true, 1)).x === 2, 't{x} stops one tile before the next x');
+  check(findLanding(two, 1, (e) => { e.find('x', false, 1); return e.repeatFind(1); }).x === 5, '; repeats the last find (fx then ; reaches the second x)');
+  check(findLanding(two, 1, (e) => { e.find('x', true, 1); return e.repeatFind(1); }).x === 4, '; repeats a t too (tx then ; reaches the next x\u2019s left edge)');
+  check(findLanding(two, 1, (e) => e.find('Q', false, 1)).kind === 'blocked', 'a find for a character that is not there leaves you put');
+  check(findLanding(probeRow('#@.#.x..G#'), 1, (e) => e.find('x', false, 1)).kind === 'blocked', 'a wall ends the search: f cannot find past it');
+  check(findLanding(two, 1, (e) => e.repeatFind(1)).kind === 'noop', '; with no previous find does nothing');
+}
+
 function checkBaselineTiles() {
   const hazard = probeRow('#@.X..G#');
   check(probeAt(hazard, [], 2).step(1, 0).kind === 'zapped', 'stepping onto a hazard (X) zaps you back to the start');
@@ -286,6 +330,9 @@ function main() {
 
   section('== phase-wall tile behaviour ==');
   checkPhaseTiles();
+
+  section('== find-motion behaviour (f/t/;) ==');
+  checkFindMotion();
 
   section('== baseline tile rules the levels rely on ==');
   checkBaselineTiles();

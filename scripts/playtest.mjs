@@ -1,5 +1,5 @@
 // Headless Playwright playtest for Vim Quest. Verifies the app is actually
-// playable end-to-end: title screen -> all 8 levels -> game complete,
+// playable end-to-end: title screen -> all 18 levels -> game complete,
 // exercising every command family and the hazard/reset mechanic.
 //
 // Run with the dev server already up: `npm run dev` in one terminal, then
@@ -67,6 +67,10 @@ async function main() {
     { title: 'Through the Wall', keys: ['l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'j', 'j', 'h', 'h', 'h', 'h', 'h', 'h', 'h', 'h', 'h', 'h', 'h', 'h', 'j', 'j', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'j', 'j'] },
     { title: 'Compound Interest', keys: ['j', '$', 'j', 'j', '0', 'j', 'j', '$', 'j', 'j', 'h', 'h', 'h', 'y', 'y', 'h', 'h', 'h', 'h', 'h', 'p', 'h', 'h', 'h', 'h', 'h', 'h', 'j', 'j', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l'] },
     { title: 'The Grid', keys: ['j', '$', 'j', 'j', '0', 'j', 'j', '$', 'j', 'j', 'h', 'h', 'h', 'h', 'y', 'y', 'h', 'h', 'h', 'h', 'h', 'h', 'h', 'p', 'h', 'h', 'h', 'h', 'h', 'j', 'j', ' ', 'f', 'f', 'x', 'Enter'] },
+    // The finds, one of each: f{x} onto the first x mark, ; on to the second
+    // (the shaft column), G down, ; again to the next corridor's mark, G down
+    // once more, then t{G} to stop just short of the goal and l on to it.
+    { title: 'Sight Lines', keys: ['f', 'x', ';', 'G', ';', 'G', 't', 'G', 'l'] },
   ];
 
   for (let i = 0; i < levelSequences.length; i++) {
@@ -103,7 +107,7 @@ async function main() {
   console.log('== Back at title screen after finishing ==');
   await assert(await page.locator('h1:has-text("VIM QUEST")').isVisible(), 'returned to title screen');
   const progressText = await page.locator('.title-progress').textContent();
-  assert(progressText.includes('17/17'), `localStorage progress shows 17/17 complete (got "${progressText}")`);
+  assert(progressText.includes('18/18'), `localStorage progress shows 18/18 complete (got "${progressText}")`);
 
   if (consoleErrors.length) {
     console.log('Console errors observed:', consoleErrors);

@@ -25,6 +25,14 @@ async function main() {
   const moves = await page.locator('.moves').textContent();
   assert(moves.includes('moves: 0'), 'locked command does not move the player');
 
+  console.log('== Locked character finds ==');
+  await page.keyboard.press(';');
+  await page.waitForTimeout(50);
+  assert((await page.locator('#message').textContent()).includes("isn't unlocked"), 'pressing ; before it is unlocked shows the locked message');
+  for (const k of ['f', 'x']) await page.keyboard.press(k);
+  await page.waitForTimeout(50);
+  assert((await page.locator('.moves').textContent()).includes('moves: 0'), 'a find pressed before it is unlocked does not move the player');
+
   console.log('== Mid-game persistence (reload keeps you on the title, not mid-level) ==');
   for (const k of ['8', 'l', '2', 'j', '8', 'h', '2', 'j', '8', 'l', '2', 'j']) {
     await page.keyboard.press(k);
@@ -38,7 +46,7 @@ async function main() {
   // progress from level 1 nonetheless survived the reload.
   await assert(page.locator('h1:has-text("VIM QUEST")').isVisible(), 'reload lands back on title screen');
   const progressText = await page.locator('.title-progress').textContent();
-  assert(progressText.includes('1/17'), `progress after 1 completed level persisted (got "${progressText}")`);
+  assert(progressText.includes('1/18'), `progress after 1 completed level persisted (got "${progressText}")`);
   assert((await page.locator('.level-btn').count()) === 2, 'level-select shows exactly the 2 unlocked levels (1 done, 1 next)');
   await page.click('.level-btn[data-level="1"]'); // pick level 2 directly, not just "Continue"
   await page.waitForSelector('#hud');
@@ -114,6 +122,31 @@ async function main() {
   await page.keyboard.press('G');
   await page.waitForTimeout(50);
   assert((await page.locator('#message').textContent()).includes('Secret found'), 'Phase reaches the phase-wall-sealed secret on revisit');
+
+  console.log('== f/t/; once unlocked (level 18) ==');
+  await page.evaluate(() => {
+    localStorage.setItem('nvim-trainer:progress', JSON.stringify({
+      highestUnlocked: 17,
+      completed: Array.from({ length: 17 }, (_, i) => i),
+    }));
+  });
+  await page.reload();
+  assert((await page.locator('.level-btn').count()) === 18, 'level-select shows all 18 unlocked levels');
+  await page.click('.level-btn[data-level="17"]'); // "Sight Lines", the last level
+  await page.waitForSelector('#hud');
+  assert((await page.locator('#hud .level-name').textContent()).includes('Sight Lines'), 'picking level 18 from level-select opens it');
+
+  // Esc cancels a pending find: no target, no move.
+  for (const k of ['f', 'Escape']) await page.keyboard.press(k);
+  await page.waitForTimeout(50);
+  assert((await page.locator('.moves').textContent()).includes('moves: 0'), 'Escape cancels a pending find without moving');
+  // f{x} lands on the first x mark, and ; carries on to the second.
+  for (const k of ['f', 'x']) await page.keyboard.press(k);
+  await page.waitForTimeout(50);
+  assert((await page.locator('.moves').textContent()).includes('moves: 1'), 'fx counts as exactly one move');
+  await page.keyboard.press(';');
+  await page.waitForTimeout(50);
+  assert((await page.locator('.moves').textContent()).includes('moves: 2'), '; repeats the find as one more move');
 
   await browser.close();
   console.log('\nALL EDGE-CASE CHECKS PASSED');

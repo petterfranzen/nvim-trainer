@@ -5,6 +5,7 @@ const TILE_CLASS: Record<Tile, string> = {
   '#': 'wall',
   '.': 'floor',
   G: 'goal',
+  x: 'marker',
   X: 'hazard',
   '~': 'pit',
   O: 'rubble',

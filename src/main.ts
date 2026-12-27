@@ -37,7 +37,7 @@ function showTitle() {
 
   app.innerHTML = `
     <div class="title-screen">
-      <pre class="ascii-art">:wq  h j k l  0 \$  gg G  dd  yy p  <space>ff</pre>
+      <pre class="ascii-art">:wq  h j k l  0 \$  gg G  dd  yy p  f t ;  <space>ff</pre>
       <h1>VIM QUEST</h1>
       <p class="subtitle">Learn real Vim motions by escaping an ASCII dungeon.</p>
       ${
@@ -51,7 +51,8 @@ function showTitle() {
         Move with <kbd>h</kbd> <kbd>j</kbd> <kbd>k</kbd> <kbd>l</kbd> - not the arrow keys.
         New commands unlock one level at a time: word jumps (<kbd>w</kbd> <kbd>b</kbd> <kbd>e</kbd>),
         line jumps (<kbd>0</kbd> <kbd>$</kbd>), file jumps (<kbd>gg</kbd> <kbd>G</kbd>),
-        two actions (<kbd>dd</kbd>, <kbd>yy</kbd>/<kbd>p</kbd>), and a fuzzy file finder
+        two actions (<kbd>dd</kbd>, <kbd>yy</kbd>/<kbd>p</kbd>), character finds
+        (<kbd>f</kbd> <kbd>t</kbd> <kbd>;</kbd>), and a fuzzy file finder
         (<kbd>&lt;space&gt;ff</kbd>). Further in, permanent upgrades change what those
         same commands can do - once earned, revisit any earlier level to reach what
         was out of range the first time.

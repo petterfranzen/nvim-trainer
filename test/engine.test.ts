@@ -115,3 +115,66 @@ describe('Engine - ability-gated passability', () => {
     });
   });
 });
+
+describe('Engine - find motions (f{char}, t{char}, ;)', () => {
+  // Two x marks sit at columns 3 and 5 of the open row; the player starts at 1.
+  const two = () => new Engine(level(['##########', '#@.x.x..G#', '##########']), none);
+
+  it('f{char} jumps to the next such character to the right', () => {
+    const e = two();
+    expect(e.find('x', false, 1)).toEqual({ kind: 'moved' });
+    expect(e.state.player).toEqual({ x: 3, y: 1 });
+  });
+
+  it('t{char} stops one tile before it', () => {
+    const e = two();
+    expect(e.find('x', true, 1)).toEqual({ kind: 'moved' });
+    expect(e.state.player).toEqual({ x: 2, y: 1 });
+  });
+
+  it('a count picks the Nth occurrence: 2fx lands on the second x', () => {
+    const e = two();
+    expect(e.find('x', false, 2)).toEqual({ kind: 'moved' });
+    expect(e.state.player).toEqual({ x: 5, y: 1 });
+  });
+
+  it('leaves the player put when the character is not on the row', () => {
+    const e = two();
+    expect(e.find('Q', false, 1)).toEqual({ kind: 'blocked' });
+    expect(e.state.player).toEqual({ x: 1, y: 1 });
+  });
+
+  it('leaves the player put when a wall comes before the character', () => {
+    const e = new Engine(level(['########', '#@.#.x.#', '########']), none);
+    expect(e.find('x', false, 1)).toEqual({ kind: 'blocked' });
+    expect(e.state.player).toEqual({ x: 1, y: 1 });
+  });
+
+  it('hops clean over a hazard, like every other jump', () => {
+    const e = new Engine(level(['#########', '#@.Xx..G#', '#########']), none);
+    expect(e.find('x', false, 1)).toEqual({ kind: 'moved' });
+    expect(e.state.player).toEqual({ x: 4, y: 1 });
+  });
+
+  it('wins when the find lands on the uncovered goal', () => {
+    const e = new Engine(level(['#######', '#@..G..#', '#######']), none);
+    expect(e.find('G', false, 1)).toEqual({ kind: 'won' });
+    expect(e.state.won).toBe(true);
+  });
+
+  it('; repeats the last find - for an f and for a t alike', () => {
+    const f = two();
+    f.find('x', false, 1);
+    expect(f.repeatFind(1)).toEqual({ kind: 'moved' });
+    expect(f.state.player).toEqual({ x: 5, y: 1 });
+
+    const t = two();
+    t.find('x', true, 1); // stops just left of the x at column 3
+    expect(t.repeatFind(1)).toEqual({ kind: 'moved' });
+    expect(t.state.player).toEqual({ x: 4, y: 1 }); // ...and again left of the x at 5
+  });
+
+  it('; with no previous find is a no-op', () => {
+    expect(two().repeatFind(1)).toEqual({ kind: 'noop' });
+  });
+});

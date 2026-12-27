@@ -338,4 +338,19 @@ export const LEVELS: LevelDef[] = [
       { name: 'exit.ts', pos: { x: 9, y: 11 }, icon: '🚪' },
     ],
   },
+  {
+    id: 18,
+    title: 'Sight Lines',
+    unlocks: ['f', 't', ';'],
+    hint: "Three new motions, all about a character on your row: f{char} jumps straight to the next {char} to the right, t{char} stops one tile short of it, and ; repeats the last find so you don't retype the character. A number works too - 2fx is the second x. The x tiles are the marks to aim at. A find is a jump: it hops clean over hazards and pits, but a wall or a closed door ends the search.",
+    grid: [
+      '#############',
+      '#@.XxXxX....#',
+      '######.######',
+      '#......XxXXX#',
+      '########.####',
+      '#........XGX#',
+      '#############',
+    ],
+  },
 ];

@@ -40,7 +40,10 @@
 //                  turns into floor. Purely a reward for exploring/
 //                  backtracking - never required to reach the goal.
 // '@'  player      start position marker (parsed out, not rendered as a tile)
-export type Tile = '#' | '.' | 'G' | 'X' | '~' | 'O' | 'K' | 'D' | 'F' | 'C' | 'P' | '!' | '@';
+export type Tile =
+  | '#' | '.' | 'G' | 'X' | '~' | 'O' | 'K' | 'D' | 'F' | 'C' | 'P' | '!' | '@'
+  /** A find marker: plain floor you can stand on, drawn as a bright x. */
+  | 'x';
 
 export type CommandId =
   | 'h' | 'j' | 'k' | 'l'
@@ -50,6 +53,7 @@ export type CommandId =
   | 'dd'
   | 'yy' | 'p'
   | 'ff'
+  | 'f' | 't' | ';'
   | 'count';
 
 // Permanent upgrades, metroidvania-style: unlike CommandId (which teaches a
@@ -99,4 +103,14 @@ export interface LevelState {
   hasItem: boolean;
   moves: number;
   won: boolean;
+  /**
+   * The last f/t find that `;` repeats: the character searched for, whether
+   * the motion stopped one tile short (t) or landed on it (f), and the
+   * column of the character it matched (`at`, where a repeat resumes from).
+   * Null until the first successful find. Kept in the state (not a hidden
+   * engine field) so scripts/invariants.mjs's state-space search sees it -
+   * two otherwise-equal positions with different pending finds are not the
+   * same state, and a search that conflated them would be unsound.
+   */
+  lastFind?: { char: string; before: boolean; at: number } | null;
 }

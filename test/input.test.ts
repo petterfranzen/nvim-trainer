@@ -75,3 +75,43 @@ describe('InputBuffer', () => {
     expect(buffer.displayBuffer).toBe('');
   });
 });
+
+describe('InputBuffer - the character finds f{char}, t{char} and ;', () => {
+  it('holds f or t until the next key, which becomes the character', () => {
+    expect(feed(['f'])).toEqual([null]);
+    expect(feed(['f', 'x'])).toEqual([null, { id: 'f', count: 1, target: 'x' }]);
+    expect(feed(['t', 'x'])[1]).toEqual({ id: 't', count: 1, target: 'x' });
+  });
+
+  it('takes the very next key as the character, even a command key or a digit', () => {
+    expect(feed(['f', 'h'])[1]).toEqual({ id: 'f', count: 1, target: 'h' });
+    expect(feed(['f', '3'])[1]).toEqual({ id: 'f', count: 1, target: '3' });
+    expect(feed(['t', 'G'])[1]).toEqual({ id: 't', count: 1, target: 'G' });
+    expect(feed(['f', ' '])[1]).toEqual({ id: 'f', count: 1, target: ' ' });
+  });
+
+  it('applies a pending count to the find: 2fx', () => {
+    expect(feed(['2', 'f', 'x'])).toEqual([null, null, { id: 'f', count: 2, target: 'x' }]);
+  });
+
+  it('cancels a pending find on Escape and leaves the buffer clean', () => {
+    expect(feed(['f', 'Escape'])).toEqual([null, null]);
+    const buffer = new InputBuffer();
+    buffer.handleKey('f');
+    expect(buffer.displayBuffer).toBe('f');
+    expect(buffer.handleKey('Escape')).toBeNull();
+    expect(buffer.displayBuffer).toBe('');
+    expect(buffer.handleKey('l')).toEqual({ id: 'l', count: 1 });
+  });
+
+  it('reads ; as a plain motion key', () => {
+    expect(feed([';'])).toEqual([{ id: ';', count: 1 }]);
+  });
+
+  it('shows the pending find in the buffer alongside its count', () => {
+    const buffer = new InputBuffer();
+    buffer.handleKey('3');
+    buffer.handleKey('t');
+    expect(buffer.displayBuffer).toBe('3t');
+  });
+});
