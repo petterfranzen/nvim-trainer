@@ -3,6 +3,11 @@ import type { CommandId } from './types.ts';
 export interface ParsedCommand {
   id: CommandId;
   count: number;
+  /**
+   * The character a completed f/t find is targeting. Only f/t commands
+   * carry it; every other command leaves it undefined.
+   */
+  target?: string;
 }
 
 const SIMPLE_KEYS: Record<string, CommandId> = {
@@ -11,6 +16,7 @@ const SIMPLE_KEYS: Record<string, CommandId> = {
   $: '$',
   G: 'G',
   p: 'p',
+  ';': ';',
 };
 
 // Multi-key sequences, keyed by their full key string in order. Doubled
@@ -25,23 +31,55 @@ const SEQUENCES: Record<string, CommandId> = {
 };
 const MAX_SEQUENCE_LEN = Math.max(...Object.keys(SEQUENCES).map((s) => s.length));
 
+/** Keys that open a "{char}" find and swallow the very next key as its target. */
+const FIND_KEYS: Record<string, CommandId> = { f: 'f', t: 't' };
+
 /**
  * Turns a stream of raw keydown characters into Vim-style commands: digit
- * counts (e.g. "3j"), and multi-key sequences (doubled chords gg/dd/yy,
- * and the leader sequence <space>ff). A key that can't continue any
- * sequence prefix breaks the pending buffer, just like real Vim breaking
- * a chord on an unexpected key.
+ * counts (e.g. "3j"), multi-key sequences (doubled chords gg/dd/yy, and the
+ * leader sequence <space>ff), and the character finds f{char}/t{char} - the
+ * key after an f or a t is always taken as the target character, whatever it
+ * is, until Escape cancels it. A key that can't continue any sequence prefix
+ * breaks the pending buffer, just like real Vim breaking a chord on an
+ * unexpected key.
  */
 export class InputBuffer {
+  /** 'f' or 't' while the next key is being read as the find's target. */
+  private pendingFind: CommandId | null = null;
   private pendingSequence = '';
   private pendingCount = '';
 
   /** Returns a completed command, or null while still buffering input. */
   handleKey(key: string): ParsedCommand | null {
+    if (this.pendingFind) return this.takeFindTarget(key);
     if (this.takeCountDigit(key)) return null;
     const sequenced = this.continueSequence(key);
     if (sequenced !== undefined) return sequenced;
     return this.startOrMatch(key);
+  }
+
+  /**
+   * Consumes the key that follows an f/t as the find's target character:
+   * a command key, a digit or a space is still a valid target, exactly as
+   * in Vim (there, f<Space> works). Escape is the one exception - it
+   * cancels the pending find and does nothing else.
+   *
+   * A key that isn't a single character - Shift, CapsLock, an arrow, an
+   * F-key - is not a target at all: on a real keyboard the Shift keydown
+   * always arrives before the shifted character it produces, so taking it
+   * would make t<Shift>G mean "find Shift" and run the G on its own. Those
+   * keys are ignored and the find stays open.
+   */
+  private takeFindTarget(key: string): ParsedCommand | null {
+    const id = this.pendingFind!;
+    if (key === 'Escape') {
+      this.pendingFind = null;
+      this.pendingCount = '';
+      return null;
+    }
+    if (key.length !== 1) return null;
+    this.pendingFind = null;
+    return { id, count: this.consumeCount(), target: key };
   }
 
   /**
@@ -86,8 +124,8 @@ export class InputBuffer {
 
   /**
    * Starts a new sequence or matches a single key against SEQUENCES, the
-   * start-of-line '0', and the simple motion keys. An unrecognised key
-   * clears any stray count buffer and is ignored.
+   * start-of-line '0', an f/t find opener, and the simple motion keys. An
+   * unrecognised key clears any stray count buffer and is ignored.
    */
   private startOrMatch(key: string): ParsedCommand | null {
     if (key in SEQUENCES) {
@@ -104,6 +142,11 @@ export class InputBuffer {
 
     if (key === '0') {
       return { id: '0', count: this.consumeCount() };
+    }
+
+    if (key in FIND_KEYS) {
+      this.pendingFind = FIND_KEYS[key];
+      return null;
     }
 
     if (key in SIMPLE_KEYS) {
@@ -127,6 +170,7 @@ export class InputBuffer {
   }
 
   get displayBuffer(): string {
-    return (this.pendingCount || '') + this.pendingSequence.replace(/ /g, '<space>');
+    const seq = this.pendingFind ?? this.pendingSequence;
+    return (this.pendingCount || '') + seq.replace(/ /g, '<space>');
   }
 }

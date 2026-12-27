@@ -16,6 +16,9 @@ export const ALL_COMMANDS: CommandInfo[] = [
   { id: 'yy', keys: 'yy', description: 'pick up item on this tile' },
   { id: 'p', keys: 'p', description: 'place held item into adjacent door' },
   { id: 'ff', keys: '<space>ff', description: 'find and warp straight to a named file' },
+  { id: 'f', keys: 'f{char}', description: 'jump to the next {char} on this row' },
+  { id: 't', keys: 't{char}', description: 'jump to just before the next {char}' },
+  { id: ';', keys: ';', description: 'repeat the last f/t find' },
   { id: 'count', keys: '1-9 + motion', description: 'repeat a motion, e.g. 3l' },
 ];
 

@@ -42,7 +42,7 @@ Other scripts:
 ```bash
 npm run build          # production build to dist/
 npm run preview        # preview the production build
-npm run playtest       # headless Playwright run through all 17 levels
+npm run playtest       # headless Playwright run through all 18 levels
 npm run playtest:edge  # headless check of locked-command feedback, save/continue, the finder, and backtracking
 npm run invariants     # prove each level's rule: no earlier command can skip it, and the chasm/phase gates hold
 npm test               # vitest unit tests (no browser needed)
@@ -59,8 +59,13 @@ it needs no server and no browser, importing the engine and level
 definitions directly and searching each level's whole state space to prove
 that (a) every level is solvable with the commands unlocked by the time it
 is reached, (b) no level can be completed with only the commands unlocked
-*before* it (its new command is genuinely required), and (c) a chasm or
-phase wall only yields to its own ability.
+*before* it (its new command is genuinely required), (c) a chasm or
+phase wall only yields to its own ability, and (d) replaying an older
+level with everything unlocked still takes its key or `<space>ff`. The
+finds take an argument, so the search runs one action per motion x
+candidate character, and the level state carries the last find - two
+positions that differ only in what `;` would repeat are different
+states, and a search that merged them would be unsound.
 
 `npm test` runs in Node with no browser: it unit-tests the fuzzy matcher
 (`fuzzy.ts`), the raw-keystroke parser (`input.ts`) and the engine's
@@ -93,13 +98,16 @@ interpolated into an `innerHTML` template is not run through `escapeHtml`
 | `w` | Jump to the start of the next "word" (a run of floor tiles). |
 | `b` | Jump to the start of the previous word. |
 | `e` | Jump to the end of the current/next word. |
+| `f{char}` | Find: jump to the next `{char}` on the current row, hopping hazards and pits. A wall or closed door ends the search. |
+| `t{char}` | Like `f`, but stop one tile before `{char}`. |
+| `;` | Repeat the last `f`/`t` find. |
 | `gg` | Jump straight to the top of the current vertical shaft. |
 | `G` | Jump straight to the bottom of the current vertical shaft. |
 | `dd` | Clear rubble (`O`) on the tile you're standing on. |
 | `yy` | Pick up a key item (`K`) on the tile you're standing on. |
 | `p` | Place a held key into an adjacent door (`D`), opening it. |
 | `<space>ff` | Open the file finder. Type to fuzzy-filter, `Enter` to warp straight to the top match, `Esc` to cancel. |
-| `1`-`9` before a motion | Repeats that motion N times, e.g. `3l` moves right 3 tiles, `2j` moves down 2. (Stretch goal - implemented for `h j k l w b e`.) |
+| `1`-`9` before a motion | Repeats that motion N times, e.g. `3l` moves right 3 tiles, `2j` moves down 2. (Stretch goal - implemented for `h j k l w b e`, and the finds `f`, `t` and `;`.) |
 
 ### The core mechanic: hazards vs. jumps
 
@@ -120,6 +128,20 @@ skips over punctuation/whitespace when word-jumping. A pit is a *separator*
 a word jump hops; a solid barrier - a wall, a closed door, an un-Far-Jumped
 chasm, an un-Phased phase wall - stops a word jump dead, exactly as it stops
 `0`/`$`/`gg`/`G`.
+
+`f{char}` and `t{char}` are the row's *targeted* jumps: `f` lands on the
+next tile whose character is `{char}` to your right, `t` stops one tile
+short of it, and `;` repeats the last find without retyping the character.
+They split the same way as everything else here - a find hops clean over
+hazards and pits, but a wall or closed door ends the search, because the
+character has to be somewhere you can see it. If it isn't there (or is
+behind you) you don't move. Counts work as usual (`2fx` is the second `x`),
+and after an `f`/`t` the very next character you type is always taken as the
+target - even when it's a command key or a digit - with `Esc` to cancel (a
+bare `Shift`, `CapsLock` or arrow keydown is ignored, so `t` then Shift+`G`
+still finds `G`). Level 18
+lays a few `x`-marked tiles down as the things to aim at; the mark is
+walkable floor, lit up so a find has something visible to land on.
 
 `<space>ff` is a different kind of motion from all of the above: every
 other command is a *local* jump, scoped to the current row, column, or
@@ -162,9 +184,10 @@ same way a real metroidvania trusts you to remember a locked door.
 
 ## Levels
 
-17 levels. The first 9 teach one command family at a time (mixing
+18 levels. The first 9 teach one command family at a time (mixing
 previously-learned commands together from level 7 on); levels 10-17 layer
-in the two permanent upgrades above at bigger scale:
+in the two permanent upgrades above at bigger scale, and level 18 closes
+the run with the character finds:
 
 1. **First Steps** - `h j k l`. A snaking corridor; pure basic movement.
 2. **Line Endings** - `0 $`. A hazard-laced row; `0`/`$` jump clear over
@@ -205,9 +228,14 @@ in the two permanent upgrades above at bigger scale:
     is no route through at all, not even a jump could help.
 16. **Compound Interest** - both upgrades in the same level, in whatever
     order you reach them. Neither substitutes for the other.
-17. **The Grid** - the finale: everything at once, bigger, plus the
-    count-prefix tip (`3l`, `2j`, ...) as a closing bonus. A nudge, too,
-    if you still remember level 10's two dormant shafts.
+17. **The Grid** - everything at once, bigger, plus the count-prefix tip
+    (`3l`, `2j`, ...) as a bonus before the last step. A nudge, too, if you
+    still remember level 10's two dormant shafts.
+18. **Sight Lines** - `f{char}`, `t{char}`, `;`. The capstone: three short
+    descending corridors whose landing tiles are `x` marks walled off by
+    hazard bands, so a walk - or an older line/word jump - can't reach them.
+    You line up with `f`/`t` and carry on with `;`, and the final goal sits
+    behind one more hazard row, findable only by name.
 
 ## Project structure
 
@@ -218,7 +246,7 @@ src/
   style.css            - all styling (dark, monospace, terminal-ish)
   game/
     types.ts           - tile vocabulary, level/command/ability types
-    levels.ts           - the 17 level definitions (ASCII grids + hints)
+    levels.ts           - the 18 level definitions (ASCII grids + hints)
     engine.ts           - movement/motion/action logic, ability-gated passability, win detection
     input.ts            - keystroke -> command parsing (counts, gg/dd/yy chords, <space>ff)
     fuzzy.ts             - subsequence fuzzy matching for the file finder
@@ -227,7 +255,7 @@ src/
     storage.ts           - localStorage progress persistence
     controller.ts        - glues engine+input+render+storage into a playable level, plus the finder overlay
 scripts/
-  playtest.mjs          - headless end-to-end playtest of all 17 levels
+  playtest.mjs          - headless end-to-end playtest of all 18 levels
   playtest-edge.mjs      - headless check of locked commands, save/continue, the finder, and backtracking
   invariants.mjs         - level-rule proofs: no earlier command skips a level, chasm/phase gates hold
 ```
@@ -252,11 +280,19 @@ scripts/
   brief, but it does mean the game is unplayable without a physical
   keyboard - no mobile/touch support.
 - **Command scope has grown well beyond the original v1 MVP** (`hjkl`,
-  `w/b/e`, `0/$`, `gg/G`, `dd`, `yy/p`, plus a count-prefix bonus) -
+  `w/b/e`, `0/$`, `gg/G`, `dd`, `yy/p`, the finds `f`/`t`/`;`, plus a
+  count-prefix bonus) -
   `<space>ff` (modeling a fuzzy file-finder, not real Vim's own `/`
   search), and two permanent abilities (Far Jump, Phase) that change what
   existing motions do rather than adding keys. Still nothing here covers
   visual mode, real `/` search, registers, macros, or insert mode.
+- **`f`/`t` follow this game's jump rule, not Vim's literal "no obstacles"
+  one.** In real Vim `f{char}` scans the whole line with nothing in the way;
+  here a wall or closed door ends the search, so a find stays a line-of-sight
+  motion inside one room. That keeps it consistent with every other jump in
+  the game (walls stop jumps; hazards and pits don't) at the cost of one
+  small divergence from Vim - worth a look if literal `f` semantics matter
+  more.
 - **`<space>` as the leader key is a hardcoded convention, not a Vim
   default.** Real Vim's leader is whatever a user's own config maps it to
   (comma, backslash, ...) - space is just the common convention in most

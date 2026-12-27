@@ -64,7 +64,7 @@ body {
 
 .title-screen .ascii-art {
   color: var(--accent2);
-  font-size: 0.8rem;
+  font-size: min(0.8rem, 3vw); /* one line, so it shrinks to fit a phone */
   line-height: 1.2;
   white-space: pre;
 }
@@ -261,6 +261,14 @@ body {
 .cell.goal {
   background: #123321;
   color: var(--accent);
+  font-weight: 700;
+}
+
+/* A find marker (x): a plain walkable tile, lit up so f/t have something
+   visible to aim at. */
+.cell.marker {
+  background: #12233a;
+  color: #7fb4ff;
   font-weight: 700;
 }
 

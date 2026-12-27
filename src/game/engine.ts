@@ -104,26 +104,16 @@ export class Engine {
     this.abilities = abilities;
     const { grid, start } = parseLevel(def);
     this.goal = findGoal(grid);
-    this.state = {
-      grid,
-      player: { ...start },
-      start: { ...start },
-      hasItem: false,
-      moves: 0,
-      won: false,
-    };
+    this.state = this.freshState(grid, start);
   }
 
   reset() {
     const { grid, start } = parseLevel(this.def);
-    this.state = {
-      grid,
-      player: { ...start },
-      start: { ...start },
-      hasItem: false,
-      moves: 0,
-      won: false,
-    };
+    this.state = this.freshState(grid, start);
+  }
+
+  private freshState(grid: Tile[][], start: Point): LevelState {
+    return { grid, player: { ...start }, start: { ...start }, hasItem: false, moves: 0, won: false, lastFind: null };
   }
 
   private tileAt(p: Point): Tile {
@@ -291,6 +281,54 @@ export class Engine {
     if (!this.inBounds(dest)) return { kind: 'blocked' };
     this.state.player = { ...dest };
     return this.arrive();
+  }
+
+  /**
+   * f{char} / t{char}: moves the cursor along the current row to the next
+   * tile whose character is `char` - the Nth such tile for a count, so 2fx
+   * lands on the second x. A find is a jump, so it obeys the same rule as
+   * every other jump here: it hops clean over hazards and pits, and a wall
+   * or closed door ends the search (you can't look past a wall, and you
+   * can't stand on one). `before` (t) stops one tile short of the target
+   * instead of on it. A target that is missing, behind the search start, or
+   * that has a barrier before it leaves the player put.
+   */
+  find(char: string, before: boolean, count: number): ActionResult {
+    return this.findFrom(char, before, count, this.state.player.x + 1);
+  }
+
+  /**
+   * ;: repeats the last f/t find, `count` occurrences on. The search starts
+   * from the cursor, as Vim's repeat does, rather than from wherever the
+   * previous find happened to match: walk back over a mark and `;` finds it
+   * again instead of sailing past it, and after a row change it searches the
+   * row you are on now. A repeated t skips the tile right beside the cursor -
+   * the character the last t stopped in front of - or it would land on the
+   * same tile twice. Skipped as a match only: a barrier there still blocks.
+   */
+  repeatFind(count: number): ActionResult {
+    const last = this.state.lastFind;
+    if (!last) return { kind: 'noop' };
+    const beside = this.state.player.x + 1;
+    if (!isJumpPassable(this.row()[beside], this.abilities)) return { kind: 'blocked' };
+    const from = last.before ? beside + 1 : beside;
+    return this.findFrom(last.char, last.before, count, from);
+  }
+
+  private findFrom(char: string, before: boolean, count: number, from: number): ActionResult {
+    const row = this.row();
+    let seen = 0;
+    for (let x = from; x < row.length; x++) {
+      if (!isJumpPassable(row[x], this.abilities)) break; // a barrier ends the line
+      if (row[x] !== char) continue;
+      if (++seen < count) continue;
+      const target = before ? x - 1 : x;
+      if (target === this.state.player.x) break; // nowhere to move to
+      this.state.lastFind = { char, before };
+      this.state.player = { x: target, y: this.state.player.y };
+      return this.arrive();
+    }
+    return { kind: 'blocked' };
   }
 
   /** p: places a held item into an adjacent door, opening it. */

@@ -31,6 +31,8 @@ const ENGINE_ACTIONS: Partial<Record<CommandId, (engine: Engine) => StepResult>>
 /** Commands a count prefix repeats; every other command runs once. */
 const REPEATABLE = new Set<CommandId>(['h', 'j', 'k', 'l', 'w', 'b', 'e']);
 const MAX_REPEATS = 50;
+/** A count is always at least one and never more than the repeat ceiling. */
+const clampCount = (n: number) => Math.max(1, Math.min(n, MAX_REPEATS));
 /** Results that end a counted repeat early. */
 const STOPS_REPEAT = new Set<StepResult['kind']>(['zapped', 'won', 'blocked']);
 
@@ -125,10 +127,6 @@ export class GameController {
       const ability = LEVELS[i].grantsAbility;
       if (ability) this.unlockedAbilities.add(ability);
     }
-    // The count-prefix trick is revealed as a bonus tip on reaching the
-    // final level, and (like everything else here) stays revealed once
-    // reached even when replaying an earlier one afterward.
-    if (ceiling >= LEVELS.length - 1) this.unlocked.add('count');
   }
 
   private onKeyDown(e: KeyboardEvent) {
@@ -168,7 +166,7 @@ export class GameController {
       return;
     }
     e.preventDefault();
-    this.dispatch(parsed.id, parsed.count);
+    this.dispatch(parsed.id, parsed.count, parsed.target);
   }
 
   /** The count prefix is always accepted; everything else must be unlocked. */
@@ -176,12 +174,12 @@ export class GameController {
     return id === 'count' || this.unlocked.has(id);
   }
 
-  private dispatch(id: CommandId, count: number) {
+  private dispatch(id: CommandId, count: number, target?: string) {
     if (id === 'ff') {
       this.enterSearchMode();
       return;
     }
-    const last = this.runCommand(id, count);
+    const last = this.runCommand(id, count, target);
     this.renderAll();
     if (last.kind === 'won') {
       this.onLevelComplete();
@@ -191,11 +189,16 @@ export class GameController {
   }
 
   /** Runs a command (repeated for a count where that applies) and returns the last result. */
-  private runCommand(id: CommandId, count: number): StepResult {
+  private runCommand(id: CommandId, count: number, target?: string): StepResult {
+    // f/t and ; carry their count into the engine directly: for f/t it is
+    // "the Nth occurrence" (2fx is the second x), for ; "repeat N more
+    // times" - neither is a plain re-run of the last result like hjkl are.
+    if (id === 'f' || id === 't') return this.engine.find(target ?? '', id === 't', clampCount(count));
+    if (id === ';') return this.engine.repeatFind(clampCount(count));
     let last: StepResult = { kind: 'noop' };
     const run = ENGINE_ACTIONS[id];
     if (!run) return last;
-    const times = REPEATABLE.has(id) ? Math.max(1, Math.min(count, MAX_REPEATS)) : 1;
+    const times = REPEATABLE.has(id) ? clampCount(count) : 1;
     for (let i = 0; i < times; i++) {
       last = run(this.engine);
       if (STOPS_REPEAT.has(last.kind)) break;

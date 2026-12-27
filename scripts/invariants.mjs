@@ -22,7 +22,10 @@
 //      optional so reaching them by backtracking is still the reward it is;
 //   4. chasms and phase walls behave as designed at the tile level - a chasm
 //      blocks walking always and jumps until Far Jump; a phase wall blocks
-//      every motion until Phase, then none.
+//      every motion until Phase, then none;
+//   5. revisiting an older level with everything unlocked still does not get
+//      round its lock: the key is needed for its door, or <space>ff for its
+//      vault.
 //
 // Node runs the TypeScript sources directly (type stripping; Node >= 23.6, or
 // 22.6+ with --experimental-strip-types), so there is no build step:
@@ -49,10 +52,13 @@ const ACTIONS = {
   dd: (e) => e.destroy(),
   yy: (e) => e.yank(),
   p: (e) => e.put(),
+  ';': (e) => e.repeatFind(1),
 };
 
 // Commands that are not a motion a later level could be forced to require.
-// 'count' is a repeat-a-motion tip revealed on the final level.
+// 'count' is the repeat-a-motion tip level 17 hands over: it is an ordinary
+// unlock there, so like every other unlock it is simply in force from that
+// level on and never needs a "last level" special case.
 const NON_TEACHING = new Set(['count']);
 
 // ---------------------------------------------------------------------------
@@ -67,9 +73,6 @@ function unlockedUpTo(index) {
     for (const c of LEVELS[i].unlocks) commands.add(c);
     if (LEVELS[i].grantsAbility) abilities.add(LEVELS[i].grantsAbility);
   }
-  // The count tip is revealed on the last level and, like everything else,
-  // stays available afterwards.
-  if (index >= LEVELS.length - 1) commands.add('count');
   return { commands, abilities };
 }
 
@@ -115,12 +118,36 @@ function buildActions(def, commands) {
   const actions = [...commands]
     .filter((id) => ACTIONS[id])
     .map((id) => ({ id, label: id, run: ACTIONS[id] }));
-  if (!commands.has('ff')) return actions;
-  const warps = (def.files ?? []).map((file) => ({ id: 'ff', label: `ff->${file.name}`, run: (e) => e.warp(file.pos) }));
-  return [...actions, ...warps];
+  const finds = buildFindActions(def, commands);
+  const warps = commands.has('ff')
+    ? (def.files ?? []).map((file) => ({ id: 'ff', label: `ff->${file.name}`, run: (e) => e.warp(file.pos) }))
+    : [];
+  return [...actions, ...finds, ...warps];
 }
 
-const stateKey = (s) => JSON.stringify([s.player, s.hasItem, s.grid]);
+/**
+ * The character finds take an argument, so a search needs one action per
+ * (f or t) x (character the player could name) pair; the candidate set is
+ * every distinct tile character in the level except the walls ('#', which
+ * the player starts off standing on) and the start marker ('@').
+ *
+ * Counts need no actions of their own: '2fx' lands on the second x, which is
+ * exactly where 'fx' followed by ';' lands, and ';' is in the catalogue
+ * whenever f/t are unlocked - so the single-action find plus ';' already
+ * covers every count.
+ */
+function buildFindActions(def, commands) {
+  const finds = ['f', 't'].filter((id) => commands.has(id));
+  if (finds.length === 0) return [];
+  const chars = new Set(def.grid.join('').split('').filter((ch) => ch !== '#' && ch !== '@'));
+  const actions = [];
+  for (const ch of chars) {
+    for (const id of finds) actions.push({ id, label: `${id}->${ch}`, run: (e) => e.find(ch, id === 't', 1) });
+  }
+  return actions;
+}
+
+const stateKey = (s) => JSON.stringify([s.player, s.hasItem, s.grid, s.lastFind]);
 
 /** Records `state` as seen; true when it had not been reached before. */
 function isNewState(seen, state) {
@@ -230,6 +257,20 @@ function checkRequiredAbilities(id, spec) {
   }
 }
 
+// Unlocks persist, so an older level can be replayed with every later command.
+// checkLevel() never sees that: it stops at the commands a level is reached with.
+const REVISIT_REQUIRES = { 6: 'yy', 8: 'yy', 9: 'ff', 10: 'yy', 11: 'yy', 13: 'ff', 14: 'yy', 16: 'yy' };
+
+function checkRevisits() {
+  const all = unlockedUpTo(LEVELS.length - 1);
+  for (const [id, command] of Object.entries(REVISIT_REQUIRES)) {
+    const def = LEVELS[id - 1];
+    const { solvable, shortest } = explore(def, all.abilities, without(all.commands, command));
+    const bypass = solvable ? ` - bypassed by ${shortest.join(' ')}` : '';
+    check(!solvable, `L${def.id} "${def.title}": still requires ${command} with everything else unlocked${bypass}`);
+  }
+}
+
 function checkOptionalShafts() {
   const def = LEVELS[9];
   const own = unlockedUpTo(9);
@@ -264,6 +305,29 @@ function checkPhaseTiles() {
   check(probeSolvable(def, ['phase'], ['h', 'j', 'k', 'l']), 'after Phase, plain h/j/k/l alone cross the phase-wall row');
 }
 
+function findLanding(def, x, run) {
+  const engine = probeAt(def, [], x);
+  const kind = run(engine).kind;
+  return { kind, x: engine.state.player.x };
+}
+
+function checkFindMotion() {
+  // x sits at columns 3 and 5; the player starts at 1.
+  const two = probeRow('#@.x.x..G#');
+  check(findLanding(two, 1, (e) => e.find('x', false, 1)).x === 3, 'f{x} moves to the next x to the right');
+  check(findLanding(two, 1, (e) => e.find('x', false, 2)).x === 5, 'a count finds the Nth occurrence: 2fx reaches the second x');
+  check(findLanding(two, 1, (e) => e.find('x', true, 1)).x === 2, 't{x} stops one tile before the next x');
+  check(findLanding(two, 1, (e) => { e.find('x', false, 1); return e.repeatFind(1); }).x === 5, '; repeats the last find (fx then ; reaches the second x)');
+  check(findLanding(two, 1, (e) => { e.find('x', true, 1); return e.repeatFind(1); }).x === 4, '; repeats a t too (tx then ; reaches the next x\u2019s left edge)');
+  check(findLanding(two, 1, (e) => e.find('Q', false, 1)).kind === 'blocked', 'a find for a character that is not there leaves you put');
+  check(findLanding(probeRow('#@.#.x..G#'), 1, (e) => e.find('x', false, 1)).kind === 'blocked', 'a wall ends the search: f cannot find past it');
+  for (const [name, barrier] of [['wall', '#'], ['closed door', 'D']]) {
+    const beside = findLanding(probeRow(`#@.x.${barrier}.xG#`), 1, (e) => { e.find('x', true, 1); e.step(1, 0); e.step(1, 0); return e.repeatFind(1); });
+    check(beside.kind === 'blocked' && beside.x === 4, `; after a t is stopped by a ${name} right beside the player`);
+  }
+  check(findLanding(two, 1, (e) => e.repeatFind(1)).kind === 'noop', '; with no previous find does nothing');
+}
+
 function checkBaselineTiles() {
   const hazard = probeRow('#@.X..G#');
   check(probeAt(hazard, [], 2).step(1, 0).kind === 'zapped', 'stepping onto a hazard (X) zaps you back to the start');
@@ -281,11 +345,17 @@ function main() {
   for (const [id, spec] of Object.entries(REQUIRES)) checkRequiredAbilities(id, spec);
   checkOptionalShafts();
 
+  section('== revisits with everything unlocked ==');
+  checkRevisits();
+
   section('== chasm tile behaviour ==');
   checkChasmTiles();
 
   section('== phase-wall tile behaviour ==');
   checkPhaseTiles();
+
+  section('== find-motion behaviour (f/t/;) ==');
+  checkFindMotion();
 
   section('== baseline tile rules the levels rely on ==');
   checkBaselineTiles();
