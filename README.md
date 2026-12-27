@@ -135,8 +135,10 @@ They split the same way as everything else here - a find hops clean over
 hazards and pits, but a wall or closed door ends the search, because the
 character has to be somewhere you can see it. If it isn't there (or is
 behind you) you don't move. Counts work as usual (`2fx` is the second `x`),
-and after an `f`/`t` the very next key is always taken as the character -
-even when it's a command key or a digit - with `Esc` to cancel. Level 18
+and after an `f`/`t` the very next character you type is always taken as the
+target - even when it's a command key or a digit - with `Esc` to cancel (a
+bare `Shift`, `CapsLock` or arrow keydown is ignored, so `t` then Shift+`G`
+still finds `G`). Level 18
 lays a few `x`-marked tiles down as the things to aim at; the mark is
 walkable floor, lit up so a find has something visible to land on.
 
