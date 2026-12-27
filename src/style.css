@@ -64,7 +64,7 @@ body {
 
 .title-screen .ascii-art {
   color: var(--accent2);
-  font-size: 0.8rem;
+  font-size: min(0.8rem, 3vw); /* one line, so it shrinks to fit a phone */
   line-height: 1.2;
   white-space: pre;
 }

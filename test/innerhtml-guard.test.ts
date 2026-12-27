@@ -123,7 +123,10 @@ describe('source guard: no unescaped data interpolation into innerHTML', () => {
     'ABILITY_SHORT_NAMES',
     'LEVELS[i].title',
   ];
-  const FILES = ['src/game/render.ts', 'src/game/controller.ts', 'src/main.ts'];
+  // The title-screen markup moved out of src/main.ts into src/title.ts
+  // (task #623) so it can be unit-tested without a DOM; that is now the
+  // file that interpolates level data into a template.
+  const FILES = ['src/game/render.ts', 'src/game/controller.ts', 'src/title.ts'];
 
   for (const rel of FILES) {
     it(`${rel}: every data interpolation is wrapped in escapeHtml()`, () => {
