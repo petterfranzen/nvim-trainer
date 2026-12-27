@@ -100,6 +100,10 @@ export class GameController {
 
   start(levelIndex: number) {
     this.levelIndex = levelIndex;
+    // The level's own id (1-based) lets style.css scope a per-level tweak -
+    // the phone-width fit for the two wide boards - without reaching into
+    // the grid's markup.
+    this.grid.dataset.level = String(LEVELS[levelIndex].id);
     this.recomputeUnlocked();
     this.engine = new Engine(LEVELS[levelIndex], this.unlockedAbilities);
     this.fileIcons = new Map((LEVELS[levelIndex].files ?? []).map((f) => [`${f.pos.x},${f.pos.y}`, f.icon]));

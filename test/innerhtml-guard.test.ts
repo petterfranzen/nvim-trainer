@@ -17,6 +17,7 @@ function el() {
     textContent: '',
     classList: { add() {}, remove() {}, contains: () => false },
     style: { setProperty() {} },
+    dataset: {} as Record<string, string>,
     querySelector: (sel: string) => getEl(sel),
   };
 }
