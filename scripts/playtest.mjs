@@ -62,7 +62,7 @@ async function main() {
     // The whole point of this level is that ff needs no walking at all -
     // straight from the start tile to the vault.
     { title: 'Cross-Reference', keys: [' ', 'f', 'f', 'v', 'Enter'] },
-    { title: 'Phase', keys: ['$', '3', 'j', '5', 'h', '2', 'k', '3', 'h', '2', 'j', 'h', 'y', 'y', '0', 'G', 'l', '2', 'k', '$', 'p', '$'] },
+    { title: 'Phase', keys: ['$', '3', 'j', '5', 'h', '2', 'k', '3', 'h', '2', 'j', 'h', 'y', 'y', '$', 'g', 'g', '0', 'l', 'G', '2', 'k', '$', 'p', '$'] },
     { title: 'Through the Wall', keys: ['l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'j', 'j', 'h', 'h', 'h', 'h', 'h', 'h', 'h', 'h', 'h', 'h', 'h', 'h', 'j', 'j', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'j', 'j'] },
     { title: 'Compound Interest', keys: ['j', '$', 'j', 'j', '0', 'j', 'j', '$', 'j', 'j', 'h', 'h', 'h', 'y', 'y', 'h', 'h', 'h', 'h', 'h', 'p', 'h', 'h', 'h', 'h', 'h', 'h', 'j', 'j', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l'] },
     { title: 'The Grid', keys: ['j', '$', 'j', 'j', '0', 'j', 'j', '$', 'j', 'j', '0', 'y', 'y', ' ', 'f', 'f', 'x', 'Enter', 'p', 'l', 'l'] },

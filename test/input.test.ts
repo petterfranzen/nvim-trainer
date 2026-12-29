@@ -58,6 +58,23 @@ describe('InputBuffer', () => {
     }
   });
 
+  it('swallows the key after every other operator or waiting key', () => {
+    const complete = ['cl', 'c$', 'cw', '>l', '<j', '=G', '!l', 'rl', 'rj', 'r3', 'Fl', 'Th', 'ml', 'ql', '@l', '"l', "'l", '`l', '[l', ']l', 'zl', 'Zl', 'cfl', 'ciw', 'c3l', '>gg', 'g~l', 'gUiw', 'gcl', 'gql', "g'l", 'zfl', 'zyl', 'zug', 'z6l', 'dvl', "d'l", 'd]l'];
+    for (const keys of complete.map((s) => s.split(''))) {
+      expect(feed([...keys, 'l']), keys.join('')).toEqual([...keys.map(() => null), { id: 'l', count: 1 }]);
+    }
+  });
+
+  it('does not wait after a key that is complete on its own', () => {
+    for (const key of [',', 'x', 'D', 'Y', 'u', 'J', '~']) {
+      expect(feed([key, 'l']), key).toEqual([null, { id: 'l', count: 1 }]);
+    }
+  });
+
+  it('takes Enter as the end of an operator or waiting key', () => {
+    for (const key of ['d', 'r', 'z']) expect(feed([key, 'Enter', 'l'])[2]).toEqual({ id: 'l', count: 1 });
+  });
+
   it('cancels a pending d, y or g on Escape, so the next key moves', () => {
     for (const keys of [['d'], ['y'], ['g'], ['3', 'd'], ['d', 'f']]) {
       expect(feed([...keys, 'Escape', 'l']).at(-1)).toEqual({ id: 'l', count: 1 });

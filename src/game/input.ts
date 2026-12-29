@@ -32,13 +32,19 @@ const SEQUENCES: Record<string, CommandId> = {
 const MAX_SEQUENCE_LEN = Math.max(...Object.keys(SEQUENCES).map((s) => s.length));
 
 /**
- * Openers that wait for a second key in Vim itself, unlike the <space> leader.
- * Vim uses that second key up whatever it is: dl deletes a character and gl
- * does nothing, but neither one moves the cursor right the way l does.
+ * Key sequences that are still waiting for another key in Neovim. It uses that
+ * key up whatever it is: dl deletes a character, rl replaces one and gl does
+ * nothing, but none of them moves the cursor right the way l does.
  */
-const VIM_PREFIXES = new Set(['d', 'y', 'g']);
-/** After d or y these take one more key: dfx, dtx, diw, dgg, d'a. */
-const TWO_KEY_MOTIONS = new Set(['f', 'F', 't', 'T', 'i', 'a', 'g', "'", '`']);
+const VIM_PENDING = [
+  // One more key to come: Fx, Tx, rx, ma, qa, @a, "a, 'a, ZZ, [x, zt, gx, gra.
+  /^(?:[FTrmq@"'`Z[\]g]|g['`r]|z\d*|zu)$/,
+  // An operator, up to the end of its motion: cw, dfx, diw, dgg, d3l, g~w.
+  /^(?:[cdy<>!=]|g[~uU?qwc@]|z[fy])(?:[1-9]\d*|[vV])*(?:[fFtTiagz'`[\]]|g['`])?$/,
+];
+const isVimPending = (keys: string) => VIM_PENDING.some((pattern) => pattern.test(keys));
+/** A digit is part of a count before a command or right after an operator (d3l), but not in r3 or df3. */
+const TAKES_COUNT = /^[cdy<>!=]?$/;
 
 /** Keys that open a "{char}" find and swallow the very next key as its target. */
 const FIND_KEYS: Record<string, CommandId> = { f: 'f', t: 't' };
@@ -61,8 +67,7 @@ export class InputBuffer {
   /** Returns a completed command, or null while still buffering input. */
   handleKey(key: string): ParsedCommand | null {
     if (this.pendingFind) return this.takeFindTarget(key);
-    // In df3 the 3 is the character to find, not a count.
-    if (this.pendingSequence.length < 2 && this.takeCountDigit(key)) return null;
+    if (TAKES_COUNT.test(this.pendingSequence) && this.takeCountDigit(key)) return null;
     const sequenced = this.continueSequence(key);
     if (sequenced !== undefined) return sequenced;
     return this.startOrMatch(key);
@@ -114,7 +119,7 @@ export class InputBuffer {
    * completes one, null while it still prefixes one, and undefined to mean
    * "not part of this sequence - process the key fresh".
    *
-   * A pending d, y or g swallows a key that doesn't complete it, as Vim does.
+   * A sequence Vim itself is waiting on swallows a key that doesn't complete it.
    * As with a find, Escape cancels and a bare Shift is ignored, so d$ is not
    * read as d<Shift> followed by a $ of its own.
    */
@@ -129,10 +134,9 @@ export class InputBuffer {
       this.pendingSequence = attempt;
       return null;
     }
-    if (VIM_PREFIXES.has(this.pendingSequence[0])) {
-      if (key.length !== 1 && key !== 'Escape') return null;
-      const isOperator = this.pendingSequence === 'd' || this.pendingSequence === 'y';
-      if (isOperator && TWO_KEY_MOTIONS.has(key)) {
+    if (isVimPending(this.pendingSequence)) {
+      if (key.length !== 1 && key !== 'Escape' && key !== 'Enter') return null;
+      if (isVimPending(attempt)) {
         this.pendingSequence = attempt;
         return null;
       }
@@ -159,7 +163,7 @@ export class InputBuffer {
       this.pendingSequence = '';
       return { id: SEQUENCES[key], count: this.consumeCount() };
     }
-    if (this.hasPrefixMatch(key)) {
+    if (this.hasPrefixMatch(key) || isVimPending(key)) {
       this.pendingSequence = key;
       return null;
     }

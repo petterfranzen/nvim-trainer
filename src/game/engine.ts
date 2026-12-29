@@ -142,7 +142,12 @@ export class Engine {
     return true;
   }
 
+  /** Every move ends here, so a hazard zaps whatever lands on it: only flying over one is safe. */
   private arrive(): ActionResult {
+    if (this.tileAt(this.state.player) === 'X') {
+      this.reset();
+      return { kind: 'zapped' };
+    }
     this.state.moves++;
     if (this.checkWin()) {
       this.state.won = true;
@@ -157,10 +162,6 @@ export class Engine {
     const next: Point = { x: this.state.player.x + dx, y: this.state.player.y + dy };
     if (!this.inBounds(next) || isWall(this.tileAt(next), this.abilities)) return { kind: 'blocked' };
     if (this.tileAt(next) === '~' || this.tileAt(next) === 'C') return { kind: 'blocked' };
-    if (this.tileAt(next) === 'X') {
-      this.reset();
-      return { kind: 'zapped' };
-    }
     this.state.player = next;
     return this.arrive();
   }

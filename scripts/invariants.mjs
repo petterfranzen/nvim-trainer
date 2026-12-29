@@ -27,7 +27,8 @@
 //      round its lock: the key is needed for its door, or <space>ff for its
 //      vault;
 //   6. the levels built around a motion really need it, and w, b and e each
-//      have a place where they are the best move, not just one that works.
+//      have a place where they are the best move, not just one that works;
+//   7. where the way to a key is a walk, no jump gets round any part of it.
 //
 // Node runs the TypeScript sources directly (type stripping; Node >= 23.6, or
 // 22.6+ with --experimental-strip-types), so there is no build step:
@@ -65,15 +66,15 @@ const NON_TEACHING = new Set(['count']);
 
 // ---------------------------------------------------------------------------
 // Unlock bookkeeping - mirrors GameController.recomputeUnlocked(): the commands
-// and abilities available on reaching level `index` are the union of every
-// unlocks/grantsAbility at or before it.
+// available on reaching level `index` are every unlocks at or before it, and the
+// abilities every grantsAbility before it, since finishing a level grants those.
 // ---------------------------------------------------------------------------
 function unlockedUpTo(index) {
   const commands = new Set();
   const abilities = new Set();
   for (let i = 0; i <= index && i < LEVELS.length; i++) {
     for (const c of LEVELS[i].unlocks) commands.add(c);
-    if (LEVELS[i].grantsAbility) abilities.add(LEVELS[i].grantsAbility);
+    if (LEVELS[i].grantsAbility && i < index) abilities.add(LEVELS[i].grantsAbility);
   }
   return { commands, abilities };
 }
@@ -300,6 +301,45 @@ function checkMotions() {
   }
 }
 
+// Levels whose key is at the end of a walk: the h/j/k/l steps the drawn path takes.
+// No route, on a first visit or a replay, may reach the key with fewer.
+const STEPS_TO_KEY = { 14: 16 };
+const STEPS = new Set(['h', 'j', 'k', 'l']);
+
+/** The fewest h/j/k/l steps on any route to the key (jumps are free), with that route. */
+function fewestStepsToKey(def, abilities, commands) {
+  const actions = buildActions(def, commands);
+  const engine = new Engine(def, abilities);
+  const seen = new Set();
+  let layer = [{ state: structuredClone(engine.state), path: [] }];
+  for (let steps = 0; layer.length; steps++) {
+    const nextLayer = [];
+    // A jump adds to the layer being walked through, a step to the next one.
+    for (const from of layer) {
+      if (from.state.hasItem) return { steps, path: from.path };
+      if (!isNewState(seen, from.state)) continue;
+      for (const action of actions) {
+        const next = tryAction(engine, def, from, action, new Map());
+        if (next) (STEPS.has(action.id) ? nextLayer : layer).push(next);
+      }
+    }
+    layer = nextLayer;
+  }
+  return { steps: Infinity, path: [] };
+}
+
+function checkWalks() {
+  const visits = (id) => [['on a first visit', unlockedUpTo(id - 1)], ['on a replay with everything unlocked', unlockedUpTo(LEVELS.length)]];
+  for (const [id, drawn] of Object.entries(STEPS_TO_KEY)) {
+    const def = LEVELS[id - 1];
+    for (const [when, known] of visits(id)) {
+      const { steps, path } = fewestStepsToKey(def, known.abilities, known.commands);
+      const found = steps === drawn ? '' : ` - found ${steps}: ${path.join(' ')}`;
+      check(steps === drawn, `L${id} "${def.title}": the whole path to the key is walked (${drawn} steps) ${when}${found}`);
+    }
+  }
+}
+
 function checkOptionalShafts() {
   const def = LEVELS[9];
   const own = unlockedUpTo(9);
@@ -361,6 +401,9 @@ function checkBaselineTiles() {
   const hazard = probeRow('#@.X..G#');
   check(probeAt(hazard, [], 2).step(1, 0).kind === 'zapped', 'stepping onto a hazard (X) zaps you back to the start');
   check(probeAt(hazard, [], 1).lineEnd().kind === 'won', 'a jump sails clean over a hazard');
+  for (const [name, move] of [['$', (e) => e.lineEnd()], ['w', (e) => e.wordForward()], ['e', (e) => e.wordEnd()], ['f', (e) => e.find('X', false, 1)]]) {
+    check(move(probeAt(probeRow('#@.~~X#'), [], 1)).kind === 'zapped', `a jump that lands on a hazard zaps you too (${name})`);
+  }
   const pit = probeRow('#@.~~.G#');
   check(probeAt(pit, [], 2).step(1, 0).kind === 'blocked', 'a pit (~) blocks a step');
   check(probeAt(pit, [], 1).lineEnd().kind === 'won', 'a jump crosses a pit');
@@ -376,6 +419,7 @@ function main() {
 
   section('== levels built around a motion ==');
   checkMotions();
+  checkWalks();
 
   section('== revisits with everything unlocked ==');
   checkRevisits();

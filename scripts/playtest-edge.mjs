@@ -26,9 +26,9 @@ async function main() {
   assert(moves.includes('moves: 0'), 'locked command does not move the player');
 
   console.log('== Commands the game does not have ==');
-  for (const k of ['d', 'l', 'g', 'l', 'd', 'f', 'l']) await page.keyboard.press(k);
+  for (const k of ['d', 'l', 'g', 'l', 'd', 'f', 'l', 'c', 'l', 'c', '$', 'r', 'l', 'F', 'l', 'm', 'l', 'z', 'l', '>', 'l']) await page.keyboard.press(k);
   await page.waitForTimeout(50);
-  assert((await page.locator('.moves').textContent()).includes('moves: 0'), 'dl, gl and dfl do not move the player, as in Neovim');
+  assert((await page.locator('.moves').textContent()).includes('moves: 0'), 'dl, gl, dfl, cl, c$, rl, Fl, ml, zl and >l do not move the player, as in Neovim');
 
   console.log('== Locked character finds ==');
   await page.keyboard.press(';');
@@ -112,6 +112,22 @@ async function main() {
   const level10Hud = await page.locator('#hud .level-name').textContent();
   assert(level10Hud.includes('Deeper In'), `picking level 10 from level-select opens it (got "${level10Hud}")`);
   assert((await page.locator('.badge-ability').count()) === 2, 'both abilities show as HUD badges when revisiting an earlier level');
+
+  // An ability is the reward for finishing its level, so it is not there yet
+  // while that level is being played for the first time.
+  await page.evaluate(() => {
+    localStorage.setItem('nvim-trainer:progress', JSON.stringify({ highestUnlocked: 13, completed: Array.from({ length: 13 }, (_, i) => i) }));
+  });
+  await page.reload();
+  await page.click('.level-btn[data-level="13"]'); // "Phase"
+  await page.waitForSelector('#hud');
+  assert((await page.locator('.badge-ability').allTextContents()).join() === 'Far Jump', 'level 14 is played without the Phase it is about to grant');
+  await page.evaluate(() => {
+    localStorage.setItem('nvim-trainer:progress', JSON.stringify({ highestUnlocked: 16, completed: Array.from({ length: 16 }, (_, i) => i) }));
+  });
+  await page.reload();
+  await page.click('.level-btn[data-level="9"]');
+  await page.waitForSelector('#hud');
 
   // Walk the open top row to the chasm shaft's column and descend.
   for (let i = 0; i < 15; i++) await page.keyboard.press('l');

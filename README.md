@@ -115,8 +115,8 @@ interpolated into an `innerHTML` template is not run through `escapeHtml`
 
 ### The core mechanic: hazards vs. jumps
 
-Hazard tiles (`X`) send you back to the level's start if you step onto one
-*a tile at a time* via `h`/`j`/`k`/`l`. Every "jump" motion (`0` `$` `gg`
+Hazard tiles (`X`) send you back to the level's start if you *land* on one,
+whether you stepped there with `h`/`j`/`k`/`l` or jumped. Every "jump" motion (`0` `$` `gg`
 `G` `w` `b` `e`) moves straight to its destination without occupying the
 tiles in between, so jumps sail over hazards safely. This is a deliberate,
 game-ified reading of what's actually true in Vim: `hjkl` walk the cursor
@@ -228,7 +228,8 @@ the run with the character finds:
     if you want their icons to mean something, then warp into the vault
     from wherever you happen to be standing.
 14. **Phase** - grants the ability. A minefield: the key is only reachable
-    on foot, along a winding safe path. Nothing here requires Phase yet.
+    on foot, along a winding safe path - a jump into the field lands on a
+    mine. Nothing here requires Phase yet; you get it for finishing.
 15. **Through the Wall** - requires Phase. Every connecting doorway in
     this level is a phase wall, not open floor - before the ability, there
     is no route through at all, not even a jump could help.
@@ -280,16 +281,17 @@ test/                   - vitest unit tests
   up/place a single item. This favors game-feel over strict fidelity -
   worth a look if "faithfulness to Vim semantics" matters more than
   "clear puzzle mechanic" for the pedagogical goal.
-- **The hazard/jump mechanic (jumps bypass hazards, steps don't) is an
+- **The hazard/jump mechanic (jumps fly over hazards, steps don't) is an
   invented framing**, not something from Vim itself - it's what makes the
   jump commands mechanically necessary rather than just "another way to
   move." If you'd rather commands be optional shortcuts (closer to how
   people actually use Vim - jumps as convenience, not requirement), most
   levels from here on (2-4, 7-8, and nearly all of 10-17) would need
   reworking - the same framing extends to chasms and Far Jump.
-- **A command the game doesn't have does nothing.** `dl`, `d$` or `dfx`
-  would delete text in Vim and `gl` is unmapped, so none of them runs its
-  last key as a motion here either. `Esc` cancels a half-typed command.
+- **A command the game doesn't have does nothing.** `dl`, `c$` or `rl`
+  would change text in Neovim and `gl` is unmapped, so none of them runs its
+  last key as a motion here either. That goes for every operator and every
+  key that waits for another one. `Esc` cancels a half-typed command.
 - **No arrow-key fallback and no on-screen buttons.** Intentional, per the
   brief, but it does mean the game is unplayable without a physical
   keyboard - no mobile/touch support.

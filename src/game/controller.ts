@@ -38,7 +38,7 @@ const STOPS_REPEAT = new Set<StepResult['kind']>(['zapped', 'won', 'blocked']);
 
 /** Message shown after a command, by result kind; anything else clears it. */
 const RESULT_MESSAGES: Partial<Record<StepResult['kind'], string>> = {
-  zapped: 'Zapped! Back to the start - try a jump motion instead.',
+  zapped: 'Zapped! Back to the start - a move can fly over a hazard, but not end on one.',
   cleared: 'Rubble cleared!',
   'picked-up': 'Picked up the key.',
   placed: 'Door opened!',
@@ -129,7 +129,8 @@ export class GameController {
     for (let i = 0; i <= ceiling && i < LEVELS.length; i++) {
       for (const c of LEVELS[i].unlocks) this.unlocked.add(c);
       const ability = LEVELS[i].grantsAbility;
-      if (ability) this.unlockedAbilities.add(ability);
+      // A command is taught by its own level; an ability is the reward for finishing one.
+      if (ability && i < ceiling) this.unlockedAbilities.add(ability);
     }
   }
 

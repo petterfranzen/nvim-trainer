@@ -11,7 +11,7 @@ const farjump = new Set<AbilityId>(['farjump']);
 const phase = new Set<AbilityId>(['phase']);
 
 describe('Engine - ability-gated passability', () => {
-  describe('hazard (X): zaps a step, but jumps sail over it', () => {
+  describe('hazard (X): zaps whatever lands on it, but jumps sail over it', () => {
     const def = level(['#######', '#@X..G#', '#######']);
 
     it('a single-tile step onto a hazard resets the player to the start', () => {
@@ -25,6 +25,19 @@ describe('Engine - ability-gated passability', () => {
       const e = new Engine(def, none);
       expect(e.lineEnd()).toEqual({ kind: 'won' });
       expect(e.state.player).toEqual({ x: 5, y: 1 });
+    });
+
+    it('a jump that ends on a hazard resets the player and drops the key', () => {
+      const field = level(['########', '#@K.~X##', '#.....G#', '########']);
+      for (const jump of [(e: Engine) => e.lineEnd(), (e: Engine) => e.wordForward(), (e: Engine) => e.find('X', false, 1)]) {
+        const e = new Engine(field, none);
+        e.step(1, 0);
+        e.yank();
+        expect(e.state.hasItem).toBe(true);
+        expect(jump(e)).toEqual({ kind: 'zapped' });
+        expect(e.state.player).toEqual({ x: 1, y: 1 });
+        expect(e.state.hasItem).toBe(false);
+      }
     });
   });
 

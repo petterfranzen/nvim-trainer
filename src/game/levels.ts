@@ -2,8 +2,8 @@ import type { LevelDef } from './types.ts';
 
 // Design notes on the shared mechanic used across several levels:
 //
-// Hazard tiles ('X') zap the player back to the level's start if stepped
-// onto one tile at a time via h/j/k/l. "Jump" motions - 0 $ gg G w b e -
+// Hazard tiles ('X') zap the player back to the level's start whenever a
+// move ends on one, be it a step or a jump. "Jump" motions - 0 $ gg G w b e -
 // move directly to a destination without occupying the tiles in between,
 // so they sail over hazards safely. This mirrors real Vim: hjkl walk the
 // cursor one cell at a time, while 0/$/gg/G/w/b/e are absolute or
@@ -265,7 +265,7 @@ export const LEVELS: LevelDef[] = [
     title: 'Phase',
     unlocks: [],
     grantsAbility: 'phase',
-    hint: "A minefield. One jump gets you across the top, but the way to the key is on foot, one safe tile at a time - 5h walks five tiles in one go. If you get zapped, the key goes back too. Nothing here needs what this level is about to hand you.",
+    hint: "A minefield. One jump gets you across the top, but the way to the key is on foot, one safe tile at a time - 5h walks five tiles in one go. A jump that lands on a mine sets it off too. If you get zapped, the key goes back too. Nothing here needs what this level is about to hand you.",
     inRealVim: 'there is no Phase either. It is part of this game too.',
     grid: [
       '###############',
