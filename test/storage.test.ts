@@ -35,10 +35,19 @@ describe('storage - corrupt or out-of-range saved progress', () => {
 });
 
 describe('storage - a save from before the last level still loads', () => {
-  it('loads a save written when there were fewer levels as it stands', () => {
-    // The shape a player's browser held before this level existed: 17 levels
-    // unlocked (indices 0..16), nothing out of range for the level list now.
+  it('unlocks the new last level for a save that had finished the old one', () => {
+    // The shape a player's browser held before level 18 existed: 17 levels
+    // unlocked (indices 0..16), all completed. Finishing level 17 is what
+    // should have unlocked level 18, so it now does.
     const old = { highestUnlocked: 16, completed: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16] };
+    store.set(KEY, JSON.stringify(old));
+    expect(getProgress()).toEqual({ highestUnlocked: 17, completed: old.completed });
+  });
+
+  it('leaves a save alone when its highest level was not completed', () => {
+    // Same old save, but level 17 (index 16) was never finished - the player
+    // stopped one short, so there is nothing to unlock.
+    const old = { highestUnlocked: 16, completed: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] };
     store.set(KEY, JSON.stringify(old));
     expect(getProgress()).toEqual(old);
   });

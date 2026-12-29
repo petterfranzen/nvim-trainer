@@ -23,10 +23,18 @@ function load(): Progress {
     const raw = localStorage.getItem(KEY);
     if (!raw) return { highestUnlocked: 0, completed: [] };
     const parsed = JSON.parse(raw);
-    return {
-      highestUnlocked: clampLevel(parsed.highestUnlocked),
-      completed: Array.isArray(parsed.completed) ? parsed.completed.filter(isLevelIndex) : [],
-    };
+    let highestUnlocked = clampLevel(parsed.highestUnlocked);
+    const completed = Array.isArray(parsed.completed) ? parsed.completed.filter(isLevelIndex) : [];
+    // A save written while the highest level was the last one could not go
+    // any higher, so finishing it never unlocked the level that came after
+    // - which did not exist yet. Now it does, and finishing that level is
+    // exactly what should have unlocked it, so unlock it on load. Only when
+    // that level really is completed: a player who stopped one short keeps
+    // the progress they had.
+    if (completed.includes(highestUnlocked) && highestUnlocked + 1 < LEVELS.length) {
+      highestUnlocked += 1;
+    }
+    return { highestUnlocked, completed };
   } catch {
     return { highestUnlocked: 0, completed: [] };
   }

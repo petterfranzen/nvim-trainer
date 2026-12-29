@@ -109,6 +109,32 @@ async function main() {
   const progressText = await page.locator('.title-progress').textContent();
   assert(progressText.includes('18/18'), `localStorage progress shows 18/18 complete (got "${progressText}")`);
 
+  console.log('== Phone layout (390x844) ==');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(100);
+
+  const noSidewaysScroll = () =>
+    page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+
+  const titleScrollW = await page.evaluate(() => document.documentElement.scrollWidth);
+  assert(await noSidewaysScroll(), `title screen does not scroll sideways (scrollWidth ${titleScrollW} <= 390)`);
+
+  const btnHeights = await page.$$eval('.title-screen button', (btns) =>
+    btns.map((b) => Math.round(b.getBoundingClientRect().height)));
+  assert(
+    btnHeights.length > 0 && btnHeights.every((h) => h >= 44),
+    `every title button is at least 44px tall (got ${btnHeights.join(', ')}px)`,
+  );
+
+  await page.click('.level-btn[data-level="16"]');
+  await page.waitForSelector('.grid');
+  await page.waitForTimeout(100);
+  const level17Cols = await page.evaluate(() =>
+    getComputedStyle(document.querySelector('.grid')).getPropertyValue('--cols').trim());
+  assert(level17Cols === '19', `the level picked is level 17's 19-column board (got --cols ${level17Cols})`);
+  const l17ScrollW = await page.evaluate(() => document.documentElement.scrollWidth);
+  assert(await noSidewaysScroll(), `level 17 does not scroll sideways (scrollWidth ${l17ScrollW} <= 390)`);
+
   if (consoleErrors.length) {
     console.log('Console errors observed:', consoleErrors);
     throw new Error('Console errors were logged during the playtest');
