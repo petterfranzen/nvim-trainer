@@ -59,14 +59,22 @@ describe('InputBuffer', () => {
   });
 
   it('swallows the key after every other operator or waiting key', () => {
-    const complete = ['cl', 'c$', 'cw', '>l', '<j', '=G', '!l', 'rl', 'rj', 'r3', 'Fl', 'Th', 'ml', 'ql', '@l', '"l', "'l", '`l', '[l', ']l', 'zl', 'Zl', 'cfl', 'ciw', 'c3l', '>gg', 'g~l', 'gUiw', 'gcl', 'gql', "g'l", 'zfl', 'zyl', 'zug', 'z6l', 'dvl', "d'l", 'd]l'];
+    const complete = ['cl', 'c$', 'cw', '>l', '<j', '=G', '!l', 'rl', 'rj', 'r3', 'ml', 'ql', '@l', '"l', "'l", '`l', '[l', ']l', 'zl', 'Zl', 'cfl', 'ciw', 'c3l', '>gg', 'g~l', 'gUiw', 'gcl', 'gql', "g'l", 'zfl', 'zyl', 'zug', 'z6l', 'dvl', "d'l", 'd]l'];
     for (const keys of complete.map((s) => s.split(''))) {
       expect(feed([...keys, 'l']), keys.join('')).toEqual([...keys.map(() => null), { id: 'l', count: 1 }]);
     }
   });
 
+  it('reads F and T with their target, and , on its own', () => {
+    expect(feed(['F', 'l', 'l'])).toEqual([null, { id: 'F', count: 1, target: 'l' }, { id: 'l', count: 1 }]);
+    expect(feed(['2', 'T', 'Shift', 'G']).at(-1)).toEqual({ id: 'T', count: 2, target: 'G' });
+    expect(feed(['F', 'Escape', 'l'])).toEqual([null, null, { id: 'l', count: 1 }]);
+    expect(feed(['3', ',', 'l'])).toEqual([null, { id: ',', count: 3 }, { id: 'l', count: 1 }]);
+    expect(feed(['d', 'F', 'l', 'd', ',', 'l'])).toEqual([null, null, null, null, null, { id: 'l', count: 1 }]);
+  });
+
   it('does not wait after a key that is complete on its own', () => {
-    for (const key of [',', 'x', 'D', 'Y', 'u', 'J', '~']) {
+    for (const key of ['x', 'D', 'Y', 'u', 'J', '~']) {
       expect(feed([key, 'l']), key).toEqual([null, { id: 'l', count: 1 }]);
     }
   });

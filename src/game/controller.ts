@@ -195,15 +195,17 @@ export class GameController {
 
   /** Runs a command (repeated for a count where that applies) and returns the last result. */
   private runCommand(id: CommandId, count: number, target?: string): StepResult {
-    // f/t and ; carry their count into the engine directly: for f/t it is
-    // "the Nth occurrence" (2fx is the second x), for ; "repeat N more
-    // times" - neither is a plain re-run of the last result like hjkl are.
-    if (id === 'f' || id === 't') return this.engine.find(target ?? '', id === 't', clampCount(count));
-    if (id === ';') return this.engine.repeatFind(clampCount(count));
+    // The finds and their repeats carry their count into the engine directly:
+    // for a find it is "the Nth occurrence" (2fx is the second x), for ; and ,
+    // "repeat N more times" - neither is a plain re-run of the last result like hjkl are.
+    const n = clampCount(count);
+    if (id === 'f' || id === 't') return this.engine.find(target ?? '', id === 't', n);
+    if (id === 'F' || id === 'T') return this.engine.find(target ?? '', id === 'T', n, -1);
+    if (id === ';' || id === ',') return this.engine.repeatFind(n, id === ',');
     let last: StepResult = { kind: 'noop' };
     const run = ENGINE_ACTIONS[id];
     if (!run) return last;
-    const times = REPEATABLE.has(id) ? clampCount(count) : 1;
+    const times = REPEATABLE.has(id) ? n : 1;
     for (let i = 0; i < times; i++) {
       last = run(this.engine);
       if (STOPS_REPEAT.has(last.kind)) break;

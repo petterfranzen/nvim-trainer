@@ -56,6 +56,7 @@ const ACTIONS = {
   yy: (e) => e.yank(),
   p: (e) => e.put(),
   ';': (e) => e.repeatFind(1),
+  ',': (e) => e.repeatFind(1, true),
 };
 
 // Commands that are not a motion a later level could be forced to require.
@@ -130,22 +131,26 @@ function buildActions(def, commands) {
 
 /**
  * The character finds take an argument, so a search needs one action per
- * (f or t) x (character the player could name) pair; the candidate set is
+ * (f, t, F or T) x (character the player could name) pair; the candidate set is
  * every distinct tile character in the level except the walls ('#', which
  * the player starts off standing on) and the start marker ('@').
  *
  * Counts need no actions of their own: '2fx' lands on the second x, which is
  * exactly where 'fx' followed by ';' lands, and ';' is in the catalogue
- * whenever f/t are unlocked - so the single-action find plus ';' already
+ * whenever a find is unlocked - so the single-action find plus ';' already
  * covers every count.
  */
 function buildFindActions(def, commands) {
-  const finds = ['f', 't'].filter((id) => commands.has(id));
+  const finds = ['f', 't', 'F', 'T'].filter((id) => commands.has(id));
   if (finds.length === 0) return [];
   const chars = new Set(def.grid.join('').split('').filter((ch) => ch !== '#' && ch !== '@'));
   const actions = [];
   for (const ch of chars) {
-    for (const id of finds) actions.push({ id, label: `${id}->${ch}`, run: (e) => e.find(ch, id === 't', 1) });
+    for (const id of finds) {
+      const before = id.toLowerCase() === 't';
+      const dir = id === id.toLowerCase() ? 1 : -1;
+      actions.push({ id, label: `${id}->${ch}`, run: (e) => e.find(ch, before, 1, dir) });
+    }
   }
   return actions;
 }
@@ -256,7 +261,7 @@ function checkRequiredAbilities(id, spec) {
 
 // Unlocks persist, so an older level can be replayed with every later command.
 // checkLevel() never sees that: it stops at the commands a level is reached with.
-const REVISIT_REQUIRES = { 6: ['yy'], 8: ['yy'], 9: ['ff'], 10: ['yy'], 11: ['yy'], 13: ['ff'], 14: ['yy'], 16: ['yy'], 17: ['yy', 'ff'] };
+const REVISIT_REQUIRES = { 6: ['yy'], 8: ['yy'], 9: ['ff'], 10: ['yy'], 11: ['yy'], 13: ['ff'], 14: ['yy'], 16: ['yy'], 17: ['yy', 'ff'], 19: ['yy'] };
 
 function checkRevisits() {
   const all = unlockedUpTo(LEVELS.length - 1);
@@ -275,6 +280,7 @@ const REQUIRES_MOTIONS = {
   11: [['e'], ['gg', 'G']],
   12: [['e'], ['gg'], ['G']],
   14: [['h'], ['j'], ['k'], ['gg', 'G']],
+  16: [['h', 'j', 'k', 'l'], ['gg']],
 };
 
 // Motions that are the best move: without them the level takes more moves.
@@ -302,7 +308,10 @@ function checkMotions() {
 }
 
 // Levels whose key is at the end of a walk: the h/j/k/l steps the drawn path takes.
-// No route, on a first visit or a replay, may reach the key with fewer.
+// No route may reach the key with fewer, on a first visit or on a replay with what
+// comes later. The one exception is level 19's F, T and ,: they look left, the way
+// this path runs, so a replay with them can skip most of the walk (F. then FK).
+// That is a perk of having reached the last level, and it is not checked here.
 const STEPS_TO_KEY = { 14: 16 };
 const STEPS = new Set(['h', 'j', 'k', 'l']);
 
@@ -328,8 +337,13 @@ function fewestStepsToKey(def, abilities, commands) {
   return { steps: Infinity, path: [] };
 }
 
+function beforeLookBack() {
+  const { commands, abilities } = unlockedUpTo(LEVELS.length);
+  return { commands: ['F', 'T', ','].reduce(without, commands), abilities };
+}
+
 function checkWalks() {
-  const visits = (id) => [['on a first visit', unlockedUpTo(id - 1)], ['on a replay with everything unlocked', unlockedUpTo(LEVELS.length)]];
+  const visits = (id) => [['on a first visit', unlockedUpTo(id - 1)], ['on a replay with everything but F, T and ,', beforeLookBack()]];
   for (const [id, drawn] of Object.entries(STEPS_TO_KEY)) {
     const def = LEVELS[id - 1];
     for (const [when, known] of visits(id)) {
@@ -348,6 +362,22 @@ function checkTillIsSafe() {
   engine.state.player = { x: 8, y: 5 };
   const landed = engine.find('G', true, 1).kind;
   check(landed === 'moved' && engine.step(1, 0).kind === 'won', `L18 "${def.title}": tG stops on a safe tile, one step from the goal (${landed})`);
+}
+
+/** Level 19: one find goes out to the key, ; carries on, , comes back, and T ends on the shaft beside a mine. */
+function checkLookBack() {
+  const def = LEVELS[18];
+  const engine = new Engine(def, unlockedUpTo(18).abilities);
+  const at = () => engine.state.player.x;
+  const label = `L19 "${def.title}"`;
+  const out = [engine.find('x', false, 1, -1), engine.repeatFind(1), engine.repeatFind(1)].map((r) => r.kind);
+  check(at() === 2 && out.every((k) => k === 'moved'), `${label}: Fx ; ; goes out to the key's shaft`);
+  engine.repeatFind(1, true);
+  engine.repeatFind(1, true);
+  check(at() === 6, `${label}: , , comes back to the door's shaft`);
+  engine.state.player = { x: 6, y: 4 };
+  const landed = engine.find('X', true, 1, -1).kind;
+  check(landed === 'moved' && engine.bottom().kind === 'won', `${label}: TX stops on the shaft to the goal (${landed})`);
 }
 
 function checkOptionalShafts() {
@@ -404,6 +434,14 @@ function checkFindMotion() {
     const beside = findLanding(probeRow(`#@.x.${barrier}.xG#`), 1, (e) => { e.find('x', true, 1); e.step(1, 0); e.step(1, 0); return e.repeatFind(1); });
     check(beside.kind === 'blocked' && beside.x === 4, `; after a t is stopped by a ${name} right beside the player`);
   }
+  // The same row from its right end: x at 5 is the first one back, 3 the second.
+  check(findLanding(two, 7, (e) => e.find('x', false, 1, -1)).x === 5, 'F{x} moves back to the nearest x on the left');
+  check(findLanding(two, 7, (e) => e.find('x', false, 2, -1)).x === 3, '2Fx reaches the second x back');
+  check(findLanding(two, 7, (e) => e.find('x', true, 1, -1)).x === 6, 'T{x} stops one tile short, on the right of the x');
+  check(findLanding(two, 7, (e) => { e.find('x', true, 1, -1); return e.repeatFind(1); }).x === 4, '; after a T goes on to the left');
+  check(findLanding(two, 1, (e) => { e.find('x', false, 2); return e.repeatFind(1, true); }).x === 3, ', repeats the last find the other way');
+  check(findLanding(two, 1, (e) => { e.find('x', false, 2); e.repeatFind(1, true); return e.repeatFind(1); }).x === 5, '; after a , still goes the original way');
+  check(findLanding(probeRow('#@x.#..G#'), 6, (e) => e.find('x', false, 1, -1)).kind === 'blocked', 'a wall ends the search to the left too');
   check(findLanding(two, 1, (e) => e.repeatFind(1)).kind === 'noop', '; with no previous find does nothing');
 }
 
@@ -431,6 +469,7 @@ function main() {
   checkMotions();
   checkWalks();
   checkTillIsSafe();
+  checkLookBack();
 
   section('== revisits with everything unlocked ==');
   checkRevisits();
@@ -441,7 +480,7 @@ function main() {
   section('== phase-wall tile behaviour ==');
   checkPhaseTiles();
 
-  section('== find-motion behaviour (f/t/;) ==');
+  section('== find-motion behaviour (f t ; F T ,) ==');
   checkFindMotion();
 
   section('== baseline tile rules the levels rely on ==');

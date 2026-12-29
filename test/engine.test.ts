@@ -212,6 +212,53 @@ describe('Engine - find motions (f{char}, t{char}, ;)', () => {
     expect(counted.state.player).toEqual(once.state.player);
   });
 
+  // The x tiles are at columns 3 and 5; start from column 7, right of both.
+  const fromRight = () => {
+    const e = two();
+    e.state.player = { x: 7, y: 1 };
+    return e;
+  };
+  const col = (e: Engine) => e.state.player.x;
+
+  it('F and T look left, and a count takes the Nth', () => {
+    for (const [before, count, x] of [[false, 1, 5], [false, 2, 3], [true, 1, 6], [true, 2, 4]] as const) {
+      const e = fromRight();
+      expect(e.find('x', before, count, -1)).toEqual({ kind: 'moved' });
+      expect(col(e)).toBe(x);
+    }
+  });
+
+  it('; repeats a T to the left, and skips the mark it stopped beside', () => {
+    const e = fromRight();
+    e.find('x', true, 1, -1);
+    e.repeatFind(1);
+    expect(col(e)).toBe(4);
+  });
+
+  it(', goes the other way and leaves ; going the original way', () => {
+    const e = fromRight();
+    e.find('x', false, 2, -1);
+    expect(col(e)).toBe(3);
+    e.repeatFind(1, true);
+    expect(col(e)).toBe(5);
+    e.repeatFind(1);
+    expect(col(e)).toBe(3);
+  });
+
+  it(', after a t looks left as T does', () => {
+    const e = two();
+    e.find('x', true, 2); // column 4, between the marks
+    expect(col(e)).toBe(4);
+    expect(e.repeatFind(1, true)).toEqual({ kind: 'blocked' }); // the only x that way is right beside us
+    e.step(1, 0);
+    e.repeatFind(1, true);
+    expect(col(e)).toBe(4);
+  });
+
+  it(', with no previous find is a no-op', () => {
+    expect(two().repeatFind(1, true)).toEqual({ kind: 'noop' });
+  });
+
   it('; with no previous find is a no-op', () => {
     expect(two().repeatFind(1)).toEqual({ kind: 'noop' });
   });

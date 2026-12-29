@@ -5,7 +5,7 @@
 // 'G'  goal        reach it (uncovered) to win the level
 // 'X'  hazard      zaps you back to the level start if a move ENDS on it.
 //                  Steps (h/j/k/l) can't get past one. Jump-style motions
-//                  (0 $ gg G w b e f t) fly over it safely because they move
+//                  (0 $ gg G w b e f t F T) fly over it safely because they move
 //                  directly to a destination without occupying the tiles
 //                  in between - just like real Vim, which doesn't "walk"
 //                  the cursor through every intervening column/line.
@@ -54,6 +54,7 @@ export type CommandId =
   | 'yy' | 'p'
   | 'ff'
   | 'f' | 't' | ';'
+  | 'F' | 'T' | ','
   | 'count';
 
 // Permanent upgrades, metroidvania-style: unlike CommandId (which teaches a
@@ -106,12 +107,13 @@ export interface LevelState {
   moves: number;
   won: boolean;
   /**
-   * The last f/t find that `;` repeats: the character searched for and
-   * whether the motion stopped one tile short (t) or landed on it (f).
+   * The last find that `;` and `,` repeat: the character searched for, whether
+   * the motion stopped one tile short (t, T) or landed on it (f, F), and which
+   * way it went (1 right, -1 left).
    * Null until the first find, successful or not. Kept in the state (not a hidden
    * engine field) so scripts/invariants.mjs's state-space search sees it -
    * two otherwise-equal positions with different pending finds are not the
    * same state, and a search that conflated them would be unsound.
    */
-  lastFind?: { char: string; before: boolean } | null;
+  lastFind?: { char: string; before: boolean; dir: 1 | -1 } | null;
 }

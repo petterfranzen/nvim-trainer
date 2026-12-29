@@ -285,49 +285,51 @@ export class Engine {
   }
 
   /**
-   * f{char} / t{char}: moves the cursor along the current row to the next
-   * tile whose character is `char` - the Nth such tile for a count, so 2fx
-   * lands on the second x. A find is a jump, so it obeys the same rule as
-   * every other jump here: it hops clean over hazards and pits, and a wall
-   * or closed door ends the search (you can't look past a wall, and you
-   * can't stand on one). `before` (t) stops one tile short of the target
-   * instead of on it. A target that is missing, behind the search start, or
-   * that has a barrier before it leaves the player put - but it is still the
-   * find `;` repeats from then on, as in Vim.
+   * f{char} / t{char} to the right, F{char} / T{char} to the left: moves the
+   * cursor along the current row to the nearest tile that way whose character
+   * is `char` - the Nth such tile for a count, so 2fx lands on the second x. A
+   * find is a jump, so it obeys the same rule as every other jump here: it hops
+   * clean over hazards and pits, and a wall or closed door ends the search (you
+   * can't look past a wall, and you can't stand on one). `before` (t and T)
+   * stops one tile short of the target instead of on it. A target that is
+   * missing, or that has a barrier before it, leaves the player put - but it is
+   * still the find `;` and `,` repeat from then on, as in Vim.
    */
-  find(char: string, before: boolean, count: number): ActionResult {
-    this.state.lastFind = { char, before };
-    return this.findFrom(char, before, count, this.state.player.x + 1);
+  find(char: string, before: boolean, count: number, dir: 1 | -1 = 1): ActionResult {
+    this.state.lastFind = { char, before, dir };
+    return this.findFrom(char, before, count, dir, this.state.player.x + dir);
   }
 
   /**
-   * ;: repeats the last f/t find, `count` occurrences on. The search starts
-   * from the cursor, as Vim's repeat does, rather than from wherever the
-   * previous find happened to match: walk back over a mark and `;` finds it
-   * again instead of sailing past it, and after a row change it searches the
-   * row you are on now. A repeated t skips the tile right beside the cursor -
-   * the character the last t stopped in front of - or it would land on the
-   * same tile twice. Skipped as a match only: a barrier there still blocks.
-   * With a count nothing is skipped, as in Vim: after a t, 2; and ; land on
-   * the same tile.
+   * ; repeats the last find, `count` occurrences on, and , (`reverse`) does the
+   * same in the opposite direction. Neither changes which find is the last one,
+   * so ; still goes the original way after a ,. The search starts from the
+   * cursor, as Vim's repeat does, rather than from wherever the previous find
+   * happened to match: walk back over a mark and `;` finds it again instead of
+   * sailing past it, and after a row change it searches the row you are on now.
+   * A repeated t or T skips the tile right beside the cursor - the character the
+   * last one stopped in front of - or it would land on the same tile twice.
+   * Skipped as a match only: a barrier there still blocks. With a count nothing
+   * is skipped, as in Vim: after a t, 2; and ; land on the same tile.
    */
-  repeatFind(count: number): ActionResult {
+  repeatFind(count: number, reverse = false): ActionResult {
     const last = this.state.lastFind;
     if (!last) return { kind: 'noop' };
-    const beside = this.state.player.x + 1;
+    const dir = reverse ? (last.dir === 1 ? -1 : 1) : last.dir;
+    const beside = this.state.player.x + dir;
     if (!isJumpPassable(this.row()[beside], this.abilities)) return { kind: 'blocked' };
-    const from = last.before && count === 1 ? beside + 1 : beside;
-    return this.findFrom(last.char, last.before, count, from);
+    const from = last.before && count === 1 ? beside + dir : beside;
+    return this.findFrom(last.char, last.before, count, dir, from);
   }
 
-  private findFrom(char: string, before: boolean, count: number, from: number): ActionResult {
+  private findFrom(char: string, before: boolean, count: number, dir: 1 | -1, from: number): ActionResult {
     const row = this.row();
     let seen = 0;
-    for (let x = from; x < row.length; x++) {
+    for (let x = from; x >= 0 && x < row.length; x += dir) {
       if (!isJumpPassable(row[x], this.abilities)) break; // a barrier ends the line
       if (row[x] !== char) continue;
       if (++seen < count) continue;
-      const target = before ? x - 1 : x;
+      const target = before ? x - dir : x;
       if (target === this.state.player.x) break; // nowhere to move to
       this.state.player = { x: target, y: this.state.player.y };
       return this.arrive();

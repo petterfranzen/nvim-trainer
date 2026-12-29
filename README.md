@@ -44,7 +44,7 @@ Other scripts:
 ```bash
 npm run build          # production build to dist/
 npm run preview        # preview the production build
-npm run playtest       # headless Playwright run through all 18 levels
+npm run playtest       # headless Playwright run through all 19 levels
 npm run playtest:edge  # headless check of locked-command feedback, save/continue, the finder, and backtracking
 npm run invariants     # prove each level's rule: no earlier command can skip it, and the chasm/phase gates hold
 npm test               # vitest unit tests (no browser needed)
@@ -104,14 +104,17 @@ interpolated into an `innerHTML` template is not run through `escapeHtml`
 | `e` | Jump to the end of the current/next word. |
 | `f{char}` | Find: jump to the next `{char}` on the current row, hopping hazards and pits. A wall or closed door ends the search. |
 | `t{char}` | Like `f`, but stop one tile before `{char}`. |
-| `;` | Repeat the last `f`/`t` find. |
+| `;` | Repeat the last find, the way it went. |
+| `F{char}` | Like `f`, but to the left: jump back to the nearest `{char}`. |
+| `T{char}` | Like `F`, but stop one tile short of `{char}`, on its right. |
+| `,` | Repeat the last find the other way. |
 | `gg` | Jump straight to the top of the current vertical shaft. |
 | `G` | Jump straight to the bottom of the current vertical shaft. |
 | `dd` | Clear rubble (`O`) on the tile you're standing on. |
 | `yy` | Pick up a key item (`K`) on the tile you're standing on. |
 | `p` | Place a held key into an adjacent door (`D`), opening it. |
 | `<space>ff` | Open the file finder. Type to fuzzy-filter, `Enter` to warp straight to the top match, `Esc` to cancel. |
-| `1`-`9` before a motion | Repeats that motion N times, e.g. `3l` moves right 3 tiles, `2j` moves down 2. (Stretch goal - implemented for `h j k l w b e`, and the finds `f`, `t` and `;`.) |
+| `1`-`9` before a motion | Repeats that motion N times, e.g. `3l` moves right 3 tiles, `2j` moves down 2. (Stretch goal - implemented for `h j k l w b e`, and the finds `f` `t` `;` `F` `T` `,`.) |
 
 ### The core mechanic: hazards vs. jumps
 
@@ -136,15 +139,16 @@ chasm, an un-Phased phase wall - stops a word jump dead, exactly as it stops
 `f{char}` and `t{char}` are the row's *targeted* jumps: `f` lands on the
 next tile whose character is `{char}` to your right, `t` stops one tile
 short of it, and `;` repeats the last find without retyping the character.
+`F` and `T` do the same to the left, and `,` is `;` in the other direction.
 They split the same way as everything else here - a find hops clean over
 hazards and pits, but a wall or closed door ends the search, because the
-character has to be somewhere you can see it. If it isn't there (or is
-behind you) you don't move. Counts work as usual (`2fx` is the second `x`),
-and after an `f`/`t` the very next character you type is always taken as the
+character has to be somewhere you can see it. If it isn't there (or is on
+the other side of you) you don't move. Counts work as usual (`2fx` is the second `x`),
+and after a find key the very next character you type is always taken as the
 target - even when it's a command key or a digit - with `Esc` to cancel (a
 bare `Shift`, `CapsLock` or arrow keydown is ignored, so `t` then Shift+`G`
-still finds `G`). Level 18
-lays a few `x`-marked tiles down as the things to aim at; the mark is
+still finds `G`). Levels 18 and 19
+lay a few `x`-marked tiles down as the things to aim at; the mark is
 walkable floor, lit up so a find has something visible to land on.
 
 `<space>ff` is a different kind of motion from all of the above: every
@@ -188,10 +192,10 @@ same way a real metroidvania trusts you to remember a locked door.
 
 ## Levels
 
-18 levels. The first 9 teach one command family at a time (mixing
+19 levels. The first 9 teach one command family at a time (mixing
 previously-learned commands together from level 7 on); levels 10-17 layer
-in the two permanent upgrades above at bigger scale, and level 18 closes
-the run with the character finds:
+in the two permanent upgrades above at bigger scale, and levels 18-19
+close the run with the character finds:
 
 1. **First Steps** - `h j k l`. A snaking corridor; pure basic movement.
 2. **Line Endings** - `0 $`. A hazard-laced row; `0`/`$` jump clear over
@@ -233,18 +237,24 @@ the run with the character finds:
 15. **Through the Wall** - requires Phase. Every connecting doorway in
     this level is a phase wall, not open floor - before the ability, there
     is no route through at all, not even a jump could help.
-16. **Compound Interest** - both upgrades in the same level, in whatever
-    order you reach them. Neither substitutes for the other.
+16. **Compound Interest** - both upgrades in the same level. A jump now
+    flies through phase walls as well as over chasms, so the way to the key
+    and the door room is to jump to the right spot and walk from there.
+    Neither upgrade substitutes for the other.
 17. **The Grid** - everything at once, bigger: the vault only opens to
     `<space>ff`, but there is a door inside it, so the finder alone can't
     skip the walk to the key. Plus the count-prefix tip
     (`3l`, `2j`, ...) as a bonus before the last step. A nudge, too, if you
     still remember level 10's two dormant shafts.
-18. **Sight Lines** - `f{char}`, `t{char}`, `;`. The capstone: three short
+18. **Sight Lines** - `f{char}`, `t{char}`, `;`. Three short
     descending corridors whose landing tiles are `x` marks walled off by
     hazard bands, so a walk - or an older line/word jump - can't reach them.
     You line up with `f`/`t` and carry on with `;`, and the final goal sits
     behind one more hazard row, findable only by name.
+19. **Look Back** - `F{char}`, `T{char}`, `,`. The capstone: the marks run
+    to the left, with the key under the far one and its door under the near
+    one. One find and `;` take you out, `,` brings you back, and `T` stops
+    on the last shaft, right beside a mine.
 
 ## Project structure
 
@@ -256,7 +266,7 @@ src/
   style.css            - all styling (dark, monospace, terminal-ish)
   game/
     types.ts           - tile vocabulary, level/command/ability types
-    levels.ts           - the 18 level definitions (ASCII grids + hints)
+    levels.ts           - the 19 level definitions (ASCII grids + hints)
     engine.ts           - movement/motion/action logic, ability-gated passability, win detection
     input.ts            - keystroke -> command parsing (counts, gg/dd/yy chords, <space>ff)
     fuzzy.ts             - subsequence fuzzy matching for the file finder
@@ -266,7 +276,7 @@ src/
     storage.ts           - localStorage progress persistence
     controller.ts        - glues engine+input+render+storage into a playable level, plus the finder overlay
 scripts/
-  playtest.mjs          - headless end-to-end playtest of all 18 levels
+  playtest.mjs          - headless end-to-end playtest of all 19 levels
   playtest-edge.mjs      - headless check of locked commands, save/continue, the finder, and backtracking
   invariants.mjs         - level-rule proofs: no earlier command skips a level, chasm/phase gates hold
 test/                   - vitest unit tests
