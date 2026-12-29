@@ -1,0 +1,17 @@
+# Monthly PRs for the actions CI uses and for the npm packages. A release has
+# to be a day old before it is proposed, so one that is pulled quickly never
+# gets here.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    cooldown: { default-days: 1 }
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: monthly }
+    cooldown: { default-days: 1 }
+    # One PR for the small updates; a new major version gets its own.
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
