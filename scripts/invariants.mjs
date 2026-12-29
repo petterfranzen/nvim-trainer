@@ -340,6 +340,16 @@ function checkWalks() {
   }
 }
 
+// Level 18 teaches t as well as f, so tG has to be a safe way to finish, not a mine.
+function checkTillIsSafe() {
+  const def = LEVELS[17];
+  const own = unlockedUpTo(17);
+  const engine = new Engine(def, own.abilities);
+  engine.state.player = { x: 8, y: 5 };
+  const landed = engine.find('G', true, 1).kind;
+  check(landed === 'moved' && engine.step(1, 0).kind === 'won', `L18 "${def.title}": tG stops on a safe tile, one step from the goal (${landed})`);
+}
+
 function checkOptionalShafts() {
   const def = LEVELS[9];
   const own = unlockedUpTo(9);
@@ -402,7 +412,7 @@ function checkBaselineTiles() {
   check(probeAt(hazard, [], 2).step(1, 0).kind === 'zapped', 'stepping onto a hazard (X) zaps you back to the start');
   check(probeAt(hazard, [], 1).lineEnd().kind === 'won', 'a jump sails clean over a hazard');
   for (const [name, move] of [['$', (e) => e.lineEnd()], ['w', (e) => e.wordForward()], ['e', (e) => e.wordEnd()], ['f', (e) => e.find('X', false, 1)]]) {
-    check(move(probeAt(probeRow('#@.~~X#'), [], 1)).kind === 'zapped', `a jump that lands on a hazard zaps you too (${name})`);
+    check(move(probeAt(probeRow('#@.~~X#'), [], 2)).kind === 'zapped', `a jump that lands on a hazard zaps you too (${name})`);
   }
   const pit = probeRow('#@.~~.G#');
   check(probeAt(pit, [], 2).step(1, 0).kind === 'blocked', 'a pit (~) blocks a step');
@@ -420,6 +430,7 @@ function main() {
   section('== levels built around a motion ==');
   checkMotions();
   checkWalks();
+  checkTillIsSafe();
 
   section('== revisits with everything unlocked ==');
   checkRevisits();
