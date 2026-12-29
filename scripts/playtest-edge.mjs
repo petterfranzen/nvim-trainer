@@ -51,7 +51,7 @@ async function main() {
   // progress from level 1 nonetheless survived the reload.
   await assert(page.locator('h1:has-text("VIM QUEST")').isVisible(), 'reload lands back on title screen');
   const progressText = await page.locator('.title-progress').textContent();
-  assert(progressText.includes('1/18'), `progress after 1 completed level persisted (got "${progressText}")`);
+  assert(progressText.includes('1/19'), `progress after 1 completed level persisted (got "${progressText}")`);
   assert((await page.locator('.level-btn').count()) === 2, 'level-select shows exactly the 2 unlocked levels (1 done, 1 next)');
   await page.click('.level-btn[data-level="1"]'); // pick level 2 directly, not just "Continue"
   await page.waitForSelector('#hud');
@@ -153,7 +153,7 @@ async function main() {
   });
   await page.reload();
   assert((await page.locator('.level-btn').count()) === 18, 'level-select shows all 18 unlocked levels');
-  await page.click('.level-btn[data-level="17"]'); // "Sight Lines", the last level
+  await page.click('.level-btn[data-level="17"]'); // "Sight Lines"
   await page.waitForSelector('#hud');
   assert((await page.locator('#hud .level-name').textContent()).includes('Sight Lines'), 'picking level 18 from level-select opens it');
 
@@ -181,7 +181,29 @@ async function main() {
   await page.keyboard.press('l'); // one step on to the goal
   await page.waitForSelector('.overlay-box');
   const findOverlay = await page.locator('.overlay-box').textContent();
-  assert(findOverlay.includes('completed Vim Quest'), `level 18 finishes with f, ; and t (got "${findOverlay.slice(0, 60)}")`);
+  assert(findOverlay.includes('Level Complete'), `level 18 finishes with f, ; and t (got "${findOverlay.slice(0, 60)}")`);
+
+  console.log('== A save that finished all 18 levels gets level 19 ==');
+  await page.evaluate(() => {
+    localStorage.setItem('nvim-trainer:progress', JSON.stringify({
+      highestUnlocked: 17,
+      completed: Array.from({ length: 18 }, (_, i) => i),
+    }));
+  });
+  await page.reload();
+  await page.click('.level-btn[data-level="18"]'); // "Look Back", the last level
+  await page.waitForSelector('#hud');
+  // F with a Shift keydown before it, out to the key; ; one too few would land on the mine shaft.
+  await page.keyboard.down('Shift');
+  await page.keyboard.press('F');
+  await page.keyboard.up('Shift');
+  for (const k of ['x', ';', 'G']) await page.keyboard.press(k);
+  await page.waitForTimeout(50);
+  assert((await page.locator('#message').textContent()).includes('Zapped'), 'dropping down the middle shaft lands on the mine');
+  for (const k of ['3', 'F', 'x', 'G', 'y', 'y', 'g', 'g', '2', ',', 'p', 'G', 'T', 'X', 'G']) await page.keyboard.press(k);
+  await page.waitForSelector('.overlay-box');
+  const lastOverlay = await page.locator('.overlay-box').textContent();
+  assert(lastOverlay.includes('completed Vim Quest'), `level 19 finishes with counts on F and , (got "${lastOverlay.slice(0, 60)}")`);
 
   await browser.close();
   console.log('\nALL EDGE-CASE CHECKS PASSED');

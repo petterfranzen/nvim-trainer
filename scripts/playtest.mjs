@@ -1,5 +1,5 @@
 // Headless Playwright playtest for Vim Quest. Verifies the app is actually
-// playable end-to-end: title screen -> all 18 levels -> game complete,
+// playable end-to-end: title screen -> all 19 levels -> game complete,
 // exercising every command family and the hazard/reset mechanic.
 //
 // Run with the dev server already up: `npm run dev` in one terminal, then
@@ -64,12 +64,16 @@ async function main() {
     { title: 'Cross-Reference', keys: [' ', 'f', 'f', 'v', 'Enter'] },
     { title: 'Phase', keys: ['$', '3', 'j', '5', 'h', '2', 'k', '3', 'h', '2', 'j', 'h', 'y', 'y', '$', 'g', 'g', '0', 'l', 'G', '2', 'k', '$', 'p', '$'] },
     { title: 'Through the Wall', keys: ['l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'j', 'j', 'h', 'h', 'h', 'h', 'h', 'h', 'h', 'h', 'h', 'h', 'h', 'h', 'j', 'j', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'j', 'j'] },
-    { title: 'Compound Interest', keys: ['j', '$', 'j', 'j', '0', 'j', 'j', '$', 'j', 'j', 'h', 'h', 'h', 'y', 'y', 'h', 'h', 'h', 'h', 'h', 'p', 'h', 'h', 'h', 'h', 'h', 'h', 'j', 'j', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l'] },
+// w lands on the shaft where $ would fly past it; gg jumps over the door
+    // room, which is then reached on foot through the phase walls.
+    { title: 'Compound Interest', keys: ['w', 'G', '3', 'l', 'y', 'y', 'b', 'g', 'g', '3', 'j', '$', 'p', '$'] },
     { title: 'The Grid', keys: ['j', '$', 'j', 'j', '0', 'j', 'j', '$', 'j', 'j', '0', 'y', 'y', ' ', 'f', 'f', 'x', 'Enter', 'p', 'l', 'l'] },
     // The finds, one of each: f{x} onto the first x mark, ; on to the second
     // (the shaft column), G down, ; again to the next corridor's mark, G down
     // once more, then t{G} to stop just short of the goal and l on to it.
     { title: 'Sight Lines', keys: ['f', 'x', ';', 'G', ';', 'G', 't', 'G', 'l'] },
+    // One find out to the key and , back to the door, then T{X} to the last shaft.
+    { title: 'Look Back', keys: ['F', 'x', ';', ';', 'G', 'y', 'y', 'g', 'g', ',', ',', 'p', 'G', 'T', 'X', 'G'] },
   ];
 
   for (let i = 0; i < levelSequences.length; i++) {
@@ -107,7 +111,7 @@ async function main() {
   console.log('== Back at title screen after finishing ==');
   await assert(await page.locator('h1:has-text("VIM QUEST")').isVisible(), 'returned to title screen');
   const progressText = await page.locator('.title-progress').textContent();
-  assert(progressText.includes('18/18'), `localStorage progress shows 18/18 complete (got "${progressText}")`);
+  assert(progressText.includes('19/19'), `localStorage progress shows 19/19 complete (got "${progressText}")`);
 
   console.log('== Phone layout (390x844) ==');
   await page.setViewportSize({ width: 390, height: 844 });

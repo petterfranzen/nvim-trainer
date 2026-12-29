@@ -18,7 +18,10 @@ export const ALL_COMMANDS: CommandInfo[] = [
   { id: 'ff', keys: '<space>ff', description: 'find and warp straight to a named file' },
   { id: 'f', keys: 'f{char}', description: 'jump to the next {char} on this row' },
   { id: 't', keys: 't{char}', description: 'jump to just before the next {char}' },
-  { id: ';', keys: ';', description: 'repeat the last f/t find' },
+  { id: ';', keys: ';', description: 'repeat the last find' },
+  { id: 'F', keys: 'F{char}', description: 'jump back to the nearest {char} on the left' },
+  { id: 'T', keys: 'T{char}', description: 'jump back to just before that {char}' },
+  { id: ',', keys: ',', description: 'repeat the last find the other way' },
   { id: 'count', keys: '1-9 + motion', description: 'repeat a motion (not 0 $ gg G), e.g. 3l' },
 ];
 

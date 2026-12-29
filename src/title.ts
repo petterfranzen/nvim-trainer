@@ -51,7 +51,7 @@ export function titleScreenHtml(progress: TitleProgress): string {
   // and the browser swallows it, showing a bare `ff` (finding #1).
   return `
     <div class="title-screen">
-      <pre class="ascii-art">:wq  h j k l  0 \$  gg G  dd  yy p  f t ;  &lt;space&gt;ff</pre>
+      <pre class="ascii-art">:wq  hjkl  0 \$  gg G  dd  yy p  f t ; F T ,  &lt;space&gt;ff</pre>
       <h1>VIM QUEST</h1>
       <p class="subtitle">Learn real Vim motions by escaping an ASCII dungeon.</p>
       ${
@@ -70,7 +70,7 @@ export function titleScreenHtml(progress: TitleProgress): string {
         New commands unlock one level at a time: word jumps (<kbd>w</kbd> <kbd>b</kbd> <kbd>e</kbd>),
         line jumps (<kbd>0</kbd> <kbd>$</kbd>), file jumps (<kbd>gg</kbd> <kbd>G</kbd>),
         two actions (<kbd>dd</kbd>, <kbd>yy</kbd>/<kbd>p</kbd>), character finds
-        (<kbd>f</kbd> <kbd>t</kbd> <kbd>;</kbd>), and a fuzzy file finder
+        (<kbd>f</kbd> <kbd>t</kbd> <kbd>;</kbd>, and <kbd>F</kbd> <kbd>T</kbd> <kbd>,</kbd> to look back), and a fuzzy file finder
         (<kbd>&lt;space&gt;ff</kbd>). Further in, permanent upgrades change what those
         same commands can do - once earned, revisit any earlier level to reach what
         was out of range the first time.

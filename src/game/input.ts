@@ -4,7 +4,7 @@ export interface ParsedCommand {
   id: CommandId;
   count: number;
   /**
-   * The character a completed f/t find is targeting. Only f/t commands
+   * The character a completed find is targeting. Only f, t, F and T
    * carry it; every other command leaves it undefined.
    */
   target?: string;
@@ -16,7 +16,7 @@ const SIMPLE_KEYS: Record<string, CommandId> = {
   $: '$',
   G: 'G',
   p: 'p',
-  ';': ';',
+  ';': ';', ',': ',',
 };
 
 // Multi-key sequences, keyed by their full key string in order. Doubled
@@ -37,8 +37,8 @@ const MAX_SEQUENCE_LEN = Math.max(...Object.keys(SEQUENCES).map((s) => s.length)
  * nothing, but none of them moves the cursor right the way l does.
  */
 const VIM_PENDING = [
-  // One more key to come: Fx, Tx, rx, ma, qa, @a, "a, 'a, ZZ, [x, zt, gx, gra.
-  /^(?:[FTrmq@"'`Z[\]g]|g['`r]|z\d*|zu)$/,
+  // One more key to come: rx, ma, qa, @a, "a, 'a, ZZ, [x, zt, gx, gra.
+  /^(?:[rmq@"'`Z[\]g]|g['`r]|z\d*|zu)$/,
   // An operator, up to the end of its motion: cw, dfx, diw, dgg, d3l, g~w.
   /^(?:[cdy<>!=]|g[~uU?qwc@]|z[fy])(?:[1-9]\d*|[vV])*(?:[fFtTiagz'`[\]]|g['`])?$/,
 ];
@@ -47,19 +47,19 @@ const isVimPending = (keys: string) => VIM_PENDING.some((pattern) => pattern.tes
 const TAKES_COUNT = /^[cdy<>!=]?$/;
 
 /** Keys that open a "{char}" find and swallow the very next key as its target. */
-const FIND_KEYS: Record<string, CommandId> = { f: 'f', t: 't' };
+const FIND_KEYS: Record<string, CommandId> = { f: 'f', t: 't', F: 'F', T: 'T' };
 
 /**
  * Turns a stream of raw keydown characters into Vim-style commands: digit
  * counts (e.g. "3j"), multi-key sequences (doubled chords gg/dd/yy, and the
- * leader sequence <space>ff), and the character finds f{char}/t{char} - the
- * key after an f or a t is always taken as the target character, whatever it
+ * leader sequence <space>ff), and the character finds f, t, F and T - the
+ * key after one of those is always taken as the target character, whatever it
  * is, until Escape cancels it. A command this game doesn't have, such as dl or
  * gl, is read to its end and then dropped, so its last key never runs as a
  * motion of its own.
  */
 export class InputBuffer {
-  /** 'f' or 't' while the next key is being read as the find's target. */
+  /** 'f', 't', 'F' or 'T' while the next key is being read as the find's target. */
   private pendingFind: CommandId | null = null;
   private pendingSequence = '';
   private pendingCount = '';
@@ -74,7 +74,7 @@ export class InputBuffer {
   }
 
   /**
-   * Consumes the key that follows an f/t as the find's target character:
+   * Consumes the key that follows an f, t, F or T as the find's target character:
    * a command key, a digit or a space is still a valid target, exactly as
    * in Vim (there, f<Space> works). Escape is the one exception - it
    * cancels the pending find and does nothing else.
@@ -152,7 +152,7 @@ export class InputBuffer {
 
   /**
    * Starts a new sequence or matches a single key against SEQUENCES, the
-   * start-of-line '0', an f/t find opener, and the simple motion keys. An
+   * start-of-line '0', a find opener, and the simple motion keys. An
    * unrecognised key clears any stray count buffer and is ignored.
    */
   private startOrMatch(key: string): ParsedCommand | null {

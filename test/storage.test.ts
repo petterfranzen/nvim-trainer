@@ -44,6 +44,12 @@ describe('storage - a save from before the last level still loads', () => {
     expect(getProgress()).toEqual({ highestUnlocked: 17, completed: old.completed });
   });
 
+  it('unlocks level 19 for a save that had finished all 18', () => {
+    const completed = Array.from({ length: 18 }, (_, i) => i);
+    store.set(KEY, JSON.stringify({ highestUnlocked: 17, completed }));
+    expect(getProgress()).toEqual({ highestUnlocked: 18, completed });
+  });
+
   it('leaves a save alone when its highest level was not completed', () => {
     // Same old save, but level 17 (index 16) was never finished - the player
     // stopped one short, so there is nothing to unlock.
@@ -53,14 +59,14 @@ describe('storage - a save from before the last level still loads', () => {
   });
 
   it('lets an old save reach the new last level by finishing the old last one', () => {
-    store.set(KEY, JSON.stringify({ highestUnlocked: 16, completed: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] }));
-    markCompleted(16, LEVELS.length);
+    store.set(KEY, JSON.stringify({ highestUnlocked: LEVELS.length - 2, completed: [0] }));
+    markCompleted(LEVELS.length - 2, LEVELS.length);
     expect(getProgress().highestUnlocked).toBe(LEVELS.length - 1);
-    expect(getProgress().completed).toContain(16);
+    expect(getProgress().completed).toContain(LEVELS.length - 2);
   });
 
   it('drops completed indices that are past the end of the level list', () => {
-    store.set(KEY, JSON.stringify({ highestUnlocked: 10, completed: [0, 17, 18, 99] }));
+    store.set(KEY, JSON.stringify({ highestUnlocked: 10, completed: [0, 17, LEVELS.length, 99] }));
     expect(getProgress().completed).toEqual([0, 17]);
   });
 });
