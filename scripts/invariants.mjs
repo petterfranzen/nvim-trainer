@@ -25,7 +25,9 @@
 //      every motion until Phase, then none;
 //   5. revisiting an older level with everything unlocked still does not get
 //      round its lock: the key is needed for its door, or <space>ff for its
-//      vault.
+//      vault;
+//   6. the levels built around a motion really need it, and w, b and e each
+//      have a place where they are the best move, not just one that works.
 //
 // Node runs the TypeScript sources directly (type stripping; Node >= 23.6, or
 // 22.6+ with --experimental-strip-types), so there is no build step:
@@ -265,6 +267,39 @@ function checkRevisits() {
   }
 }
 
+// Motions a level is built around: with every command in a group taken away, the
+// level cannot be finished with what is unlocked on reaching it.
+const REQUIRES_MOTIONS = {
+  7: [['w', 'b', 'e']],
+  11: [['e'], ['gg', 'G']],
+  12: [['e'], ['gg'], ['G']],
+  14: [['h'], ['j'], ['k'], ['gg', 'G']],
+};
+
+// Motions that are the best move: without them the level takes more moves.
+const BEST_MOVES = { 7: ['w'], 11: ['b', 'e'], 12: ['w', 'b', 'e'] };
+
+function checkMotions() {
+  for (const [id, groups] of Object.entries(REQUIRES_MOTIONS)) {
+    const def = LEVELS[id - 1];
+    const own = unlockedUpTo(id - 1);
+    for (const group of groups) {
+      const { solvable, shortest } = explore(def, own.abilities, group.reduce(without, own.commands));
+      const bypass = solvable ? ` - bypassed by ${shortest.join(' ')}` : '';
+      check(!solvable, `L${id} "${def.title}": cannot be finished without ${group.join('/')}${bypass}`);
+    }
+  }
+  for (const [id, commands] of Object.entries(BEST_MOVES)) {
+    const def = LEVELS[id - 1];
+    const own = unlockedUpTo(id - 1);
+    const best = explore(def, own.abilities, own.commands).shortest?.length ?? Infinity;
+    for (const command of commands) {
+      const rest = explore(def, own.abilities, without(own.commands, command)).shortest?.length ?? Infinity;
+      check(rest > best, `L${id} "${def.title}": ${command} is the best move (${best} moves with it, ${rest === Infinity ? 'no way' : rest} without)`);
+    }
+  }
+}
+
 function checkOptionalShafts() {
   const def = LEVELS[9];
   const own = unlockedUpTo(9);
@@ -338,6 +373,9 @@ function main() {
   section('== chasm and phase-wall gates ==');
   for (const [id, spec] of Object.entries(REQUIRES)) checkRequiredAbilities(id, spec);
   checkOptionalShafts();
+
+  section('== levels built around a motion ==');
+  checkMotions();
 
   section('== revisits with everything unlocked ==');
   checkRevisits();

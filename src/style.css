@@ -229,7 +229,9 @@ body {
 
 .grid {
   display: grid;
-  --cell: 1.7em;
+  /* A board wider than the screen shrinks its cells to fit; the font scales
+     with them. Boards that fit keep the normal size. */
+  --cell: min(1.7em, calc((100vw - 48px - var(--cols) * 1px) / var(--cols)));
   grid-template-columns: repeat(var(--cols), var(--cell));
   grid-auto-rows: var(--cell);
   justify-content: center;
@@ -502,12 +504,7 @@ footer.hint-footer {
   border: 0;
 }
 
-/* Phone layout: touch-sized buttons, readable title text, and the two
-   boards that are too wide for a 390px screen (level 17, The Grid's 19
-   columns, and level 18, Sight Lines, which runs 3px over at 360px).
-   Cells stay square and the font scales with them, so nothing is clipped.
-   Everything wider than 480px - including these two boards at 1280x800 -
-   keeps its current size; so does every other level at 390px. */
+/* Phone layout: touch-sized buttons and readable title text. */
 @media (max-width: 480px) {
   .title-progress,
   .command-preview {
@@ -517,11 +514,6 @@ footer.hint-footer {
   /* Start Game, Start Over and the level buttons all carry .btn. */
   .btn {
     min-height: 44px;
-  }
-
-  .grid[data-level="17"],
-  .grid[data-level="18"] {
-    --cell: min(1.7em, calc((100vw - 48px - var(--cols) * 1px) / var(--cols)));
   }
 }
 

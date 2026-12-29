@@ -42,12 +42,31 @@ describe('InputBuffer', () => {
     expect(feed([' ', 'f', 'f'])).toEqual([null, null, { id: 'ff', count: 1 }]);
   });
 
-  it('drops a broken chord without swallowing the key that broke it', () => {
-    // 'g' starts gg; 'l' cannot continue it, so the buffer resets and 'l'
-    // is processed fresh - exactly as a stray key breaks a chord in Vim.
-    expect(feed(['g', 'l'])).toEqual([null, { id: 'l', count: 1 }]);
-    // and the buffer is clean afterwards: a fresh gg still works
+  it('swallows the key that breaks a d, y or g, as Neovim does', () => {
+    // dl deletes a character, yl copies one and gl is unmapped: in none of
+    // them does l move the cursor.
+    for (const opener of ['d', 'y', 'g']) {
+      expect(feed([opener, 'l', 'l'])).toEqual([null, null, { id: 'l', count: 1 }]);
+      expect(feed([opener, '$', 'j'])).toEqual([null, null, { id: 'j', count: 1 }]);
+    }
     expect(feed(['g', 'x', 'g', 'g'])).toEqual([null, null, null, { id: 'gg', count: 1 }]);
+  });
+
+  it('swallows the whole motion after d or y, not only its first key', () => {
+    for (const keys of [['d', '3', 'l'], ['3', 'd', 'l'], ['d', 'f', 'x'], ['d', 'f', '3'], ['y', 't', 'x'], ['d', 'i', 'w'], ['d', 'g', 'g'], ['d', 'g', 'j']]) {
+      expect(feed([...keys, 'l'])).toEqual([...keys.map(() => null), { id: 'l', count: 1 }]);
+    }
+  });
+
+  it('cancels a pending d, y or g on Escape, so the next key moves', () => {
+    for (const keys of [['d'], ['y'], ['g'], ['3', 'd'], ['d', 'f']]) {
+      expect(feed([...keys, 'Escape', 'l']).at(-1)).toEqual({ id: 'l', count: 1 });
+    }
+  });
+
+  it('ignores the Shift keydown before a shifted key that follows d', () => {
+    expect(feed(['d', 'Shift', '$'])).toEqual([null, null, null]);
+    expect(feed(['d', 'Shift', 'G', 'l']).at(-1)).toEqual({ id: 'l', count: 1 });
   });
 
   it('clears a stray count when an unrecognised key interrupts it', () => {

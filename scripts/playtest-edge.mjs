@@ -25,6 +25,11 @@ async function main() {
   const moves = await page.locator('.moves').textContent();
   assert(moves.includes('moves: 0'), 'locked command does not move the player');
 
+  console.log('== Commands the game does not have ==');
+  for (const k of ['d', 'l', 'g', 'l', 'd', 'f', 'l']) await page.keyboard.press(k);
+  await page.waitForTimeout(50);
+  assert((await page.locator('.moves').textContent()).includes('moves: 0'), 'dl, gl and dfl do not move the player, as in Neovim');
+
   console.log('== Locked character finds ==');
   await page.keyboard.press(';');
   await page.waitForTimeout(50);

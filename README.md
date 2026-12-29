@@ -62,8 +62,9 @@ definitions directly and searching each level's whole state space to prove
 that (a) every level is solvable with the commands unlocked by the time it
 is reached, (b) no level can be completed with only the commands unlocked
 *before* it (its new command is genuinely required), (c) a chasm or
-phase wall only yields to its own ability, and (d) replaying an older
-level with everything unlocked still takes its key or `<space>ff`. The
+phase wall only yields to its own ability, (d) replaying an older
+level with everything unlocked still takes its key or `<space>ff`, and (e)
+`w`, `b` and `e` each have a level where they are the best move. The
 finds take an argument, so the search runs one action per motion x
 candidate character, and the level state carries the last find - two
 positions that differ only in what `;` would repeat are different
@@ -204,7 +205,8 @@ the run with the character finds:
    it (while standing on it) wins the level.
 6. **Fetch and Place** - `yy p`. Pick up a key, walk it to a door, place it
    to open the way through.
-7. **Combined Trial** - review: word hops, a hazard row, then rubble.
+7. **Combined Trial** - review: a word hop with `w`, a hazard row, then
+   rubble. A line jump overshoots the only way down.
 8. **The Gauntlet** - review: a hazard shaft, then a key-and-door puzzle.
 9. **Find Files** - `<space>ff`. The goal sits in a vault sealed on every
    side, with no door - the only way in is warping to it by name. A few
@@ -213,19 +215,20 @@ the run with the character finds:
 10. **Deeper In** - no new commands, just a bigger lap of everything so
     far, plus two dormant, sealed side-shafts that don't look crossable
     yet. They aren't - not until levels 11 and 14. Remember this one.
-11. **Far Jump** - grants the ability. A normal-skills level; nothing here
-    needs a chasm crossed, since the level that grants an upgrade can't
-    also require it.
-12. **The Chasm** - requires Far Jump. Wide chasm bands stand in for the
-    pits from level 3, now crossable the same way once you have the
-    ability.
+11. **Far Jump** - grants the ability. The word-motion level: the way down
+    is at the end of a stretch of floor (`e`), and the door is back at the
+    start of one (`b`). Nothing here needs a chasm crossed, since the level
+    that grants an upgrade can't also require it.
+12. **The Chasm** - requires Far Jump. Islands in open space: `G` and `gg`
+    jump between rows, and `w`, `b` and `e` pick which edge of an island
+    you land on.
 13. **Cross-Reference** - no obstacles at all, deliberately: `<space>ff`
     doesn't care what's between you and a file, so it never needed a
     gauntlet in front of it to prove that. Walk past the two decoys first
     if you want their icons to mean something, then warp into the vault
     from wherever you happen to be standing.
-14. **Phase** - grants the ability. Same shape as level 11: play it
-    straight, nothing here requires Phase yet.
+14. **Phase** - grants the ability. A minefield: the key is only reachable
+    on foot, along a winding safe path. Nothing here requires Phase yet.
 15. **Through the Wall** - requires Phase. Every connecting doorway in
     this level is a phase wall, not open floor - before the ability, there
     is no route through at all, not even a jump could help.
@@ -284,6 +287,9 @@ test/                   - vitest unit tests
   people actually use Vim - jumps as convenience, not requirement), most
   levels from here on (2-4, 7-8, and nearly all of 10-17) would need
   reworking - the same framing extends to chasms and Far Jump.
+- **A command the game doesn't have does nothing.** `dl`, `d$` or `dfx`
+  would delete text in Vim and `gl` is unmapped, so none of them runs its
+  last key as a motion here either. `Esc` cancels a half-typed command.
 - **No arrow-key fallback and no on-screen buttons.** Intentional, per the
   brief, but it does mean the game is unplayable without a physical
   keyboard - no mobile/touch support.
