@@ -83,7 +83,7 @@ interpolated into an `innerHTML` template is not run through `escapeHtml`
 - Move with `h` `j` `k` `l`. Not the arrow keys - the game does not listen
   to them.
 - A brief hint at the top of each level explains what's new.
-- Where a command differs from real Vim, the level-complete card says so.
+- The level-complete cards point out the main differences from real Vim.
 - The legend below the hint always shows every command you've unlocked so
   far and what it does.
 - Progress (which levels you've completed) is saved to your browser's
