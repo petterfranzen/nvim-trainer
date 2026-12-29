@@ -54,7 +54,7 @@ export const LEVELS: LevelDef[] = [
     title: 'Word Hops',
     unlocks: ['w', 'b', 'e'],
     hint: 'Pits (~) block h/j/k/l - and jump motions stop at a solid wall, so the goal sits out past the pits with more of them beyond it. A word here is an unbroken stretch of floor: press w to jump to the start of the next one, b for the previous one, e for the end of a word - all three leap clean over pits.',
-    inRealVim: 'words are runs of text, and w, b and e carry on to the next or previous line instead of stopping at a wall.',
+    inRealVim: 'a word is a run of letters, digits and underscores, or a run of punctuation. w, b and e also move across lines.',
     grid: [
       '############',
       '#@..~~~G~~.#',
@@ -205,7 +205,7 @@ export const LEVELS: LevelDef[] = [
     unlocks: [],
     grantsAbility: 'farjump',
     hint: 'One more full lap with what you already know - hazards, a pit, a key and door - before this one hands you something new.',
-    inRealVim: 'there is no Far Jump. It is part of this game - nothing in a file blocks a motion.',
+    inRealVim: 'there is no Far Jump. It is part of this game - a file has no walls, pits or chasms to jump over.',
     grid: [
       '#################',
       '#@..............#',
