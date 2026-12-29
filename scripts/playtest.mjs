@@ -66,7 +66,7 @@ async function main() {
     { title: 'Phase', keys: ['j', '$', 'j', 'j', 'h', 'h', 'h', 'y', 'y', 'h', 'h', 'h', 'h', 'h', 'p', 'h', 'h', 'h', 'h', 'h', 'h', 'j', 'j', '$', 'j', 'j'] },
     { title: 'Through the Wall', keys: ['l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'j', 'j', 'h', 'h', 'h', 'h', 'h', 'h', 'h', 'h', 'h', 'h', 'h', 'h', 'j', 'j', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'j', 'j'] },
     { title: 'Compound Interest', keys: ['j', '$', 'j', 'j', '0', 'j', 'j', '$', 'j', 'j', 'h', 'h', 'h', 'y', 'y', 'h', 'h', 'h', 'h', 'h', 'p', 'h', 'h', 'h', 'h', 'h', 'h', 'j', 'j', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l'] },
-    { title: 'The Grid', keys: ['j', '$', 'j', 'j', '0', 'j', 'j', '$', 'j', 'j', 'h', 'h', 'h', 'h', 'y', 'y', 'h', 'h', 'h', 'h', 'h', 'h', 'h', 'p', 'h', 'h', 'h', 'h', 'h', 'j', 'j', ' ', 'f', 'f', 'x', 'Enter'] },
+    { title: 'The Grid', keys: ['j', '$', 'j', 'j', '0', 'j', 'j', '$', 'j', 'j', '0', 'y', 'y', ' ', 'f', 'f', 'x', 'Enter', 'p', 'l', 'l'] },
     // The finds, one of each: f{x} onto the first x mark, ; on to the second
     // (the shaft column), G down, ; again to the next corridor's mark, G down
     // once more, then t{G} to stop just short of the goal and l on to it.
@@ -100,6 +100,7 @@ async function main() {
     } else {
       assert(overlayText.includes('Level Complete'), `level ${i + 1} shows Level Complete overlay`);
     }
+    if (title === 'Clear the Rubble') assert(overlayText.includes('In real Vim: dd deletes the whole line'), 'the card says how dd differs in real Vim');
     await page.keyboard.press('Enter');
     await page.waitForTimeout(50);
   }

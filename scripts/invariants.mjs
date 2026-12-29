@@ -234,36 +234,30 @@ function bypassMessage(label, taught, pre) {
   return `${label}: bypassable without ${taught.join('/')} - ${pre.winners.join(', ')} reaches the goal alone (e.g. ${pre.shortest.join(' ')})`;
 }
 
-// 'withoutCommands' lets a level whose on-foot route needs an ability but
-// whose sealed vault is opened by <space>ff (level 17) still assert the
-// on-foot requirement: take the warp away and the ability becomes mandatory.
 const REQUIRES = {
   12: { abilities: ['farjump'] },
   15: { abilities: ['phase'] },
   16: { abilities: ['farjump', 'phase'] },
-  17: { abilities: ['farjump', 'phase'], withoutCommands: ['ff'] },
+  17: { abilities: ['farjump', 'phase'] },
 };
 
 function checkRequiredAbilities(id, spec) {
   const def = LEVELS[id - 1];
   const label = `L${def.id} "${def.title}"`;
   const own = unlockedUpTo(def.id - 1);
-  const onFoot = (spec.withoutCommands ?? []).includes('ff');
-  const scoped = onFoot ? without(own.commands, 'ff') : own.commands;
-  const suffix = spec.withoutCommands ? ' on foot (without <space>ff)' : '';
   for (const ability of spec.abilities) {
     check(own.abilities.has(ability), `${label}: ${ability} is granted before this level`);
-    check(!explore(def, without(own.abilities, ability), scoped).solvable, `${label}: requires ${ability}${suffix} (unsolvable without it)`);
+    check(!explore(def, without(own.abilities, ability), own.commands).solvable, `${label}: requires ${ability} (unsolvable without it)`);
   }
 }
 
 // Unlocks persist, so an older level can be replayed with every later command.
 // checkLevel() never sees that: it stops at the commands a level is reached with.
-const REVISIT_REQUIRES = { 6: 'yy', 8: 'yy', 9: 'ff', 10: 'yy', 11: 'yy', 13: 'ff', 14: 'yy', 16: 'yy' };
+const REVISIT_REQUIRES = { 6: ['yy'], 8: ['yy'], 9: ['ff'], 10: ['yy'], 11: ['yy'], 13: ['ff'], 14: ['yy'], 16: ['yy'], 17: ['yy', 'ff'] };
 
 function checkRevisits() {
   const all = unlockedUpTo(LEVELS.length - 1);
-  for (const [id, command] of Object.entries(REVISIT_REQUIRES)) {
+  for (const [id, command] of Object.entries(REVISIT_REQUIRES).flatMap(([id, cs]) => cs.map((c) => [id, c]))) {
     const def = LEVELS[id - 1];
     const { solvable, shortest } = explore(def, all.abilities, without(all.commands, command));
     const bypass = solvable ? ` - bypassed by ${shortest.join(' ')}` : '';

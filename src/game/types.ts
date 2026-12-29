@@ -92,6 +92,8 @@ export interface LevelDef {
    * scan order.
    */
   files?: { name: string; pos: Point; icon: string }[];
+  /** Where this level's commands differ from real Vim, shown on its level-complete card. */
+  inRealVim?: string;
   /** Permanent ability granted on completing this level, if any - see AbilityId. */
   grantsAbility?: AbilityId;
 }
@@ -106,7 +108,7 @@ export interface LevelState {
   /**
    * The last f/t find that `;` repeats: the character searched for and
    * whether the motion stopped one tile short (t) or landed on it (f).
-   * Null until the first successful find. Kept in the state (not a hidden
+   * Null until the first find, successful or not. Kept in the state (not a hidden
    * engine field) so scripts/invariants.mjs's state-space search sees it -
    * two otherwise-equal positions with different pending finds are not the
    * same state, and a search that conflated them would be unsound.

@@ -53,7 +53,8 @@ export const LEVELS: LevelDef[] = [
     id: 3,
     title: 'Word Hops',
     unlocks: ['w', 'b', 'e'],
-    hint: 'Pits (~) block h/j/k/l - and jump motions stop at a solid wall, so the goal sits out past the pits with more of them beyond it. Press w to jump to the start of the next word, b for the previous word, e for the end of a word - words leap clean over pits.',
+    hint: 'Pits (~) block h/j/k/l - and jump motions stop at a solid wall, so the goal sits out past the pits with more of them beyond it. A word here is an unbroken stretch of floor: press w to jump to the start of the next one, b for the previous one, e for the end of a word - all three leap clean over pits.',
+    inRealVim: 'words are runs of text, and w, b and e carry on to the next or previous line instead of stopping at a wall.',
     grid: [
       '############',
       '#@..~~~G~~.#',
@@ -65,6 +66,7 @@ export const LEVELS: LevelDef[] = [
     title: 'Top and Bottom',
     unlocks: ['gg', 'G'],
     hint: 'Press G to drop straight to the bottom of a shaft, or gg to jump straight to the top - both sail past the hazards in between.',
+    inRealVim: 'gg goes to the first line of the file and G to the last. With a number, 5G goes to line 5.',
     grid: [
       '#########',
       '##@###G##',
@@ -82,7 +84,8 @@ export const LEVELS: LevelDef[] = [
     id: 5,
     title: 'Clear the Rubble',
     unlocks: ['dd'],
-    hint: 'The goal is buried under rubble (O). Stand on it and press dd (twice) to clear it and win.',
+    hint: 'The goal is buried under rubble (O). Stand on it and press d twice (dd) to clear it and win.',
+    inRealVim: 'dd deletes the whole line the cursor is on.',
     grid: [
       '###########',
       '#@........#',
@@ -99,7 +102,8 @@ export const LEVELS: LevelDef[] = [
     id: 6,
     title: 'Fetch and Place',
     unlocks: ['yy', 'p'],
-    hint: 'Stand on the key (K) and press yy (twice) to pick it up. Walk next to the door (D) and press p to place the key and open it.',
+    hint: 'Stand on the key (K) and press y twice (yy) to pick it up. Walk next to the door (D) and press p to place the key and open it.',
+    inRealVim: 'yy copies the whole line and leaves it in place, and p pastes the copy below the line you are on.',
     grid: [
       '###########',
       '#@..K.....#',
@@ -144,7 +148,8 @@ export const LEVELS: LevelDef[] = [
     id: 9,
     title: 'Find Files',
     unlocks: ['ff'],
-    hint: 'The goal is sealed behind walls with no door - the only way in is knowing its name. Press <space>ff to open the finder, type part of a filename to narrow the list, and Enter to warp straight to it. A few similarly-named files are scattered around as decoys.',
+    hint: 'The goal is sealed behind walls with no door - the only way in is knowing its name. Press <space>ff to open the finder, type part of a filename to narrow the list, and Enter to warp straight to it. The other files scattered around are decoys.',
+    inRealVim: '<space>ff is not built in. It is a common shortcut for a file-finder plugin such as Telescope, so you have to set it up first.',
     grid: [
       '#################',
       '#@..............#',
@@ -200,6 +205,7 @@ export const LEVELS: LevelDef[] = [
     unlocks: [],
     grantsAbility: 'farjump',
     hint: 'One more full lap with what you already know - hazards, a pit, a key and door - before this one hands you something new.',
+    inRealVim: 'there is no Far Jump. It is part of this game - nothing in a file blocks a motion.',
     grid: [
       '#################',
       '#@..............#',
@@ -262,6 +268,7 @@ export const LEVELS: LevelDef[] = [
     unlocks: [],
     grantsAbility: 'phase',
     hint: 'A pit, a key and door, a hazard row - nothing here needs what this level is about to hand you. Play it straight, and see what comes after.',
+    inRealVim: 'there is no Phase either. It is part of this game too.',
     grid: [
       '#################',
       '#@..............#',
@@ -316,26 +323,29 @@ export const LEVELS: LevelDef[] = [
     id: 17,
     title: 'The Grid',
     unlocks: ['count'],
-    hint: "Everything at once, and bigger: a hazard row, a pit, a phase wall, a chasm, a key and door, then a sealed vault only <space>ff opens - two decoys included. Last tip, now that you've reached the end: a number before a motion repeats it, e.g. 3l moves right three tiles, 5j drops five rows in one press. And if you remember two dormant shafts from early on (Deeper In) - you have everything you need for them now. Nothing's stopping you from going back.",
+    hint: "Everything at once, and bigger: a hazard row, a pit, a phase wall, a chasm, then a key. The vault only opens to <space>ff, and there is a door inside it, so bring the key with you. One more tip: a number before a motion repeats it, e.g. 5l moves right five tiles. And if you remember two dormant shafts from early on (Deeper In) - you have everything you need for them now. To go back, reload the page and pick the level.",
+    inRealVim: 'a number does not always repeat: 5G goes to line 5.',
     grid: [
       '###################',
-      '#@................#',
+      '#@..F.........F...#',
       '#.XXXXXXXXXXXXXXX.#',
       '#################.#',
       '#.~~~~~~~~~~~~~~~.#',
       '#P#################',
       '#.CCCCCCCCCCCCCCC.#',
       '#################.#',
-      '#....D.......K....#',
-      '#.#################',
-      '#...F.........F...#',
-      '#......##G##......#',
+      '#K................#',
+      '###################',
+      '#######.DG#########',
       '###################',
     ],
+    // The decoys sit on the start row on purpose: a warp to one is a step
+    // back, never a shortcut, and it is the way out of the vault for a player
+    // who warped in without the key.
     files: [
-      { name: 'draft.ts', pos: { x: 4, y: 10 }, icon: '📄' },
-      { name: 'grid.ts', pos: { x: 14, y: 10 }, icon: '📦' },
-      { name: 'exit.ts', pos: { x: 9, y: 11 }, icon: '🚪' },
+      { name: 'draft.ts', pos: { x: 4, y: 1 }, icon: '📄' },
+      { name: 'grid.ts', pos: { x: 14, y: 1 }, icon: '📦' },
+      { name: 'exit.ts', pos: { x: 7, y: 10 }, icon: '🚪' },
     ],
   },
   {
@@ -343,6 +353,7 @@ export const LEVELS: LevelDef[] = [
     title: 'Sight Lines',
     unlocks: ['f', 't', ';'],
     hint: "Three new motions, all about a character on your row: f{char} jumps straight to the next {char} to the right, t{char} stops one tile short of it, and ; repeats the last find so you don't retype the character. A number works too - 2fx is the second x. The x tiles are the marks to aim at. A find is a jump: it hops clean over hazards and pits, but a wall or a closed door ends the search.",
+    inRealVim: 'nothing blocks f and t, but they stay on the current line. F and T search to the left.',
     grid: [
       '#############',
       '#@.XxXxX....#',

@@ -174,6 +174,31 @@ describe('Engine - find motions (f{char}, t{char}, ;)', () => {
     expect(t.state.player).toEqual({ x: 4, y: 1 }); // ...and again left of the x at 5
   });
 
+  // Checked against Neovim 0.9.5: a failed find still becomes the one ; repeats.
+  it('; repeats the last find even when that find failed', () => {
+    const e = two();
+    e.find('x', false, 1);
+    const at = { ...e.state.player };
+    expect(e.find('z', false, 1)).toEqual({ kind: 'blocked' });
+    expect(e.repeatFind(1)).toEqual({ kind: 'blocked' });
+    expect(e.state.player).toEqual(at);
+
+    const far = two();
+    expect(far.find('x', false, 5)).toEqual({ kind: 'blocked' });
+    expect(far.repeatFind(1)).toEqual({ kind: 'moved' });
+    expect(far.state.player).toEqual(at);
+  });
+
+  it('after a t, 2; lands where ; does, as in Neovim', () => {
+    const once = two();
+    once.find('x', true, 1);
+    once.repeatFind(1);
+    const counted = two();
+    counted.find('x', true, 1);
+    expect(counted.repeatFind(2)).toEqual({ kind: 'moved' });
+    expect(counted.state.player).toEqual(once.state.player);
+  });
+
   it('; with no previous find is a no-op', () => {
     expect(two().repeatFind(1)).toEqual({ kind: 'noop' });
   });

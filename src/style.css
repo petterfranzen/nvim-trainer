@@ -376,6 +376,13 @@ body {
   margin-top: 0;
 }
 
+.overlay-note {
+  border-left: 2px solid var(--accent2);
+  padding-left: 0.8rem;
+  text-align: left;
+  font-size: 0.9rem;
+}
+
 .overlay-hint {
   color: var(--dim);
   font-size: 0.85rem;
