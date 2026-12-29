@@ -308,16 +308,20 @@ export class GameController {
       unlockLine = 'Already beaten - revisited.';
     }
 
+    const realVim = level.inRealVim ? `<p class="overlay-note"><strong>In real Vim:</strong> ${escapeHtml(level.inRealVim)}</p>` : '';
+
     this.overlay.classList.remove('hidden');
     this.overlay.innerHTML = isLast
       ? `<div class="overlay-box">
           <h2>You've completed Vim Quest!</h2>
           <p>Every level beaten with real Vim motions. Nice work.</p>
+          ${realVim}
           <p class="overlay-hint">Press Enter to return to the title screen.</p>
         </div>`
       : `<div class="overlay-box">
           <h2>Level Complete: ${escapeHtml(level.title)}</h2>
           <p>${escapeHtml(unlockLine)}</p>
+          ${realVim}
           <p class="overlay-hint">Press Enter to continue.</p>
         </div>`;
     this.pendingAdvance = isLast ? 'title' : 'next';

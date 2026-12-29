@@ -34,7 +34,7 @@ function startGame(levelIndex: number) {
   app.innerHTML = `
     <div class="game-screen">
       <div id="game-root"></div>
-      <footer class="hint-footer">Esc-less by design: this is a game, not your editor. Have fun.</footer>
+      <footer class="hint-footer">Esc cancels a half-typed command, just like in Vim.</footer>
     </div>
   `;
   const gameRoot = app.querySelector<HTMLDivElement>('#game-root')!;

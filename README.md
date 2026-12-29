@@ -29,6 +29,8 @@ a database.
 
 ## How to run it
 
+Needs Node 22.12 or newer; CI runs on Node 24.
+
 ```bash
 npm install
 npm run dev
@@ -80,6 +82,7 @@ interpolated into an `innerHTML` template is not run through `escapeHtml`
 - Move with `h` `j` `k` `l`. Not the arrow keys - the game does not listen
   to them.
 - A brief hint at the top of each level explains what's new.
+- The level-complete cards point out the main differences from real Vim.
 - The legend below the hint always shows every command you've unlocked so
   far and what it does.
 - Progress (which levels you've completed) is saved to your browser's
@@ -205,8 +208,8 @@ the run with the character finds:
 8. **The Gauntlet** - review: a hazard shaft, then a key-and-door puzzle.
 9. **Find Files** - `<space>ff`. The goal sits in a vault sealed on every
    side, with no door - the only way in is warping to it by name. A few
-   similarly-named decoy files are scattered around, so typing just enough
-   of the real name to disambiguate is the actual puzzle.
+   decoy files are scattered around, so typing just enough of the real name
+   to disambiguate is the actual puzzle.
 10. **Deeper In** - no new commands, just a bigger lap of everything so
     far, plus two dormant, sealed side-shafts that don't look crossable
     yet. They aren't - not until levels 11 and 14. Remember this one.
@@ -228,7 +231,9 @@ the run with the character finds:
     is no route through at all, not even a jump could help.
 16. **Compound Interest** - both upgrades in the same level, in whatever
     order you reach them. Neither substitutes for the other.
-17. **The Grid** - everything at once, bigger, plus the count-prefix tip
+17. **The Grid** - everything at once, bigger: the vault only opens to
+    `<space>ff`, but there is a door inside it, so the finder alone can't
+    skip the walk to the key. Plus the count-prefix tip
     (`3l`, `2j`, ...) as a bonus before the last step. A nudge, too, if you
     still remember level 10's two dormant shafts.
 18. **Sight Lines** - `f{char}`, `t{char}`, `;`. The capstone: three short
@@ -242,7 +247,8 @@ the run with the character finds:
 ```
 index.html
 src/
-  main.ts              - title screen, app shell, wiring
+  main.ts              - app shell, wiring
+  title.ts             - title screen markup
   style.css            - all styling (dark, monospace, terminal-ish)
   game/
     types.ts           - tile vocabulary, level/command/ability types
@@ -252,12 +258,14 @@ src/
     fuzzy.ts             - subsequence fuzzy matching for the file finder
     render.ts           - renders grid state to the DOM
     commands.ts          - command/ability metadata used by the HUD legend
+    escape.ts            - escapeHtml, used for everything put into innerHTML
     storage.ts           - localStorage progress persistence
     controller.ts        - glues engine+input+render+storage into a playable level, plus the finder overlay
 scripts/
   playtest.mjs          - headless end-to-end playtest of all 18 levels
   playtest-edge.mjs      - headless check of locked commands, save/continue, the finder, and backtracking
   invariants.mjs         - level-rule proofs: no earlier command skips a level, chasm/phase gates hold
+test/                   - vitest unit tests
 ```
 
 ## Design decisions worth a second opinion

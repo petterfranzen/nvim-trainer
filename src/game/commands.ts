@@ -10,8 +10,8 @@ export const ALL_COMMANDS: CommandInfo[] = [
   { id: 'w', keys: 'w', description: 'jump to next word' },
   { id: 'b', keys: 'b', description: 'jump to previous word' },
   { id: 'e', keys: 'e', description: 'jump to end of word' },
-  { id: 'gg', keys: 'gg', description: 'jump to top of level' },
-  { id: 'G', keys: 'G', description: 'jump to bottom of level' },
+  { id: 'gg', keys: 'gg', description: 'jump to top of this shaft' },
+  { id: 'G', keys: 'G', description: 'jump to bottom of this shaft' },
   { id: 'dd', keys: 'dd', description: 'clear rubble on this tile' },
   { id: 'yy', keys: 'yy', description: 'pick up item on this tile' },
   { id: 'p', keys: 'p', description: 'place held item into adjacent door' },
@@ -19,7 +19,7 @@ export const ALL_COMMANDS: CommandInfo[] = [
   { id: 'f', keys: 'f{char}', description: 'jump to the next {char} on this row' },
   { id: 't', keys: 't{char}', description: 'jump to just before the next {char}' },
   { id: ';', keys: ';', description: 'repeat the last f/t find' },
-  { id: 'count', keys: '1-9 + motion', description: 'repeat a motion, e.g. 3l' },
+  { id: 'count', keys: '1-9 + motion', description: 'repeat a motion (not 0 $ gg G), e.g. 3l' },
 ];
 
 const BY_ID = new Map(ALL_COMMANDS.map((c) => [c.id, c] as const));

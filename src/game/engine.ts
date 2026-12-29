@@ -291,9 +291,11 @@ export class Engine {
    * or closed door ends the search (you can't look past a wall, and you
    * can't stand on one). `before` (t) stops one tile short of the target
    * instead of on it. A target that is missing, behind the search start, or
-   * that has a barrier before it leaves the player put.
+   * that has a barrier before it leaves the player put - but it is still the
+   * find `;` repeats from then on, as in Vim.
    */
   find(char: string, before: boolean, count: number): ActionResult {
+    this.state.lastFind = { char, before };
     return this.findFrom(char, before, count, this.state.player.x + 1);
   }
 
@@ -305,13 +307,15 @@ export class Engine {
    * row you are on now. A repeated t skips the tile right beside the cursor -
    * the character the last t stopped in front of - or it would land on the
    * same tile twice. Skipped as a match only: a barrier there still blocks.
+   * With a count nothing is skipped, as in Vim: after a t, 2; and ; land on
+   * the same tile.
    */
   repeatFind(count: number): ActionResult {
     const last = this.state.lastFind;
     if (!last) return { kind: 'noop' };
     const beside = this.state.player.x + 1;
     if (!isJumpPassable(this.row()[beside], this.abilities)) return { kind: 'blocked' };
-    const from = last.before ? beside + 1 : beside;
+    const from = last.before && count === 1 ? beside + 1 : beside;
     return this.findFrom(last.char, last.before, count, from);
   }
 
@@ -324,7 +328,6 @@ export class Engine {
       if (++seen < count) continue;
       const target = before ? x - 1 : x;
       if (target === this.state.player.x) break; // nowhere to move to
-      this.state.lastFind = { char, before };
       this.state.player = { x: target, y: this.state.player.y };
       return this.arrive();
     }
