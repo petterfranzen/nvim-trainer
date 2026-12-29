@@ -3,9 +3,9 @@
 // '#'  wall        impassable to every motion
 // '.'  floor       normal walkable ground
 // 'G'  goal        reach it (uncovered) to win the level
-// 'X'  hazard      zaps you back to the level start if you STEP onto it
-//                  one tile at a time (h/j/k/l). Jump-style motions
-//                  (0 $ gg G w b e) land past it safely because they move
+// 'X'  hazard      zaps you back to the level start if a move ENDS on it.
+//                  Steps (h/j/k/l) can't get past one. Jump-style motions
+//                  (0 $ gg G w b e f t) fly over it safely because they move
 //                  directly to a destination without occupying the tiles
 //                  in between - just like real Vim, which doesn't "walk"
 //                  the cursor through every intervening column/line.

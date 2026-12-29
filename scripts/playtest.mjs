@@ -46,7 +46,7 @@ async function main() {
     { title: 'Top and Bottom', keys: ['G', 'l', 'l', 'l', 'l', 'g', 'g'] },
     { title: 'Clear the Rubble', keys: ['8', 'l', '2', 'j', '8', 'h', '2', 'j', '8', 'l', '2', 'j', 'd', 'd'] },
     { title: 'Fetch and Place', keys: ['l', 'l', 'l', 'y', 'y', 'l', 'l', 'l', 'l', 'l', 'p', 'j', 'j'] },
-    { title: 'Combined Trial', keys: ['w', 'w', 'e', 'j', 'j', '0', 'j', 'j', '8', 'l', 'd', 'd'] },
+    { title: 'Combined Trial', keys: ['w', 'G', '0', 'G', '$', 'd', 'd'] },
     { title: 'The Gauntlet', keys: ['G', 'h', 'h', 'y', 'y', 'l', 'l', 'p', 'j', 'j'] },
     // <space>ff, then "in" - already an unambiguous fuzzy match for
     // "index.ts" among the level's decoy files (utils.ts/router.ts have
@@ -55,15 +55,14 @@ async function main() {
     { title: 'Find Files', keys: [' ', 'f', 'f', 'i', 'n', 'Enter'] },
     // Levels 10-17: no new keybindings, just chasms ('C', needs Far
     // Jump) and phase walls ('P', needs Phase) alongside everything
-    // already known. See levels.ts's own header comment on this batch
-    // for the shared corridor shape every one of these follows.
+    // already known. See levels.ts's own header comment on this batch.
     { title: 'Deeper In', keys: ['j', '$', 'j', 'j', '0', 'j', 'j', 'l', 'l', 'l', 'y', 'y', 'l', 'l', 'l', 'l', 'l', 'p', 'l', 'l', 'l', 'l', 'j', 'j'] },
-    { title: 'Far Jump', keys: ['j', '$', 'j', 'j', '0', 'j', 'j', '$', 'j', 'j', 'h', 'h', 'h', 'h', 'y', 'y', 'h', 'h', 'h', 'h', 'h', 'p', 'h', 'h', 'h', 'h', 'h', 'j', 'j'] },
-    { title: 'The Chasm', keys: ['j', '$', 'j', 'j', '0', 'j', 'j', '$', 'j', 'j'] },
+    { title: 'Far Jump', keys: ['w', 'e', 'G', 'e', 'y', 'y', 'b', 'b', 'j', 'p', 'G', 'e'] },
+    { title: 'The Chasm', keys: ['G', 'w', 'g', 'g', 'w', 'e', 'G', 'b', 'G', 'w'] },
     // The whole point of this level is that ff needs no walking at all -
     // straight from the start tile to the vault.
     { title: 'Cross-Reference', keys: [' ', 'f', 'f', 'v', 'Enter'] },
-    { title: 'Phase', keys: ['j', '$', 'j', 'j', 'h', 'h', 'h', 'y', 'y', 'h', 'h', 'h', 'h', 'h', 'p', 'h', 'h', 'h', 'h', 'h', 'h', 'j', 'j', '$', 'j', 'j'] },
+    { title: 'Phase', keys: ['$', '3', 'j', '5', 'h', '2', 'k', '3', 'h', '2', 'j', 'h', 'y', 'y', '$', 'g', 'g', '0', 'l', 'G', '2', 'k', '$', 'p', '$'] },
     { title: 'Through the Wall', keys: ['l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'j', 'j', 'h', 'h', 'h', 'h', 'h', 'h', 'h', 'h', 'h', 'h', 'h', 'h', 'j', 'j', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'j', 'j'] },
     { title: 'Compound Interest', keys: ['j', '$', 'j', 'j', '0', 'j', 'j', '$', 'j', 'j', 'h', 'h', 'h', 'y', 'y', 'h', 'h', 'h', 'h', 'h', 'p', 'h', 'h', 'h', 'h', 'h', 'h', 'j', 'j', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l'] },
     { title: 'The Grid', keys: ['j', '$', 'j', 'j', '0', 'j', 'j', '$', 'j', 'j', '0', 'y', 'y', ' ', 'f', 'f', 'x', 'Enter', 'p', 'l', 'l'] },
@@ -127,14 +126,13 @@ async function main() {
     `every title button is at least 44px tall (got ${btnHeights.join(', ')}px)`,
   );
 
-  await page.click('.level-btn[data-level="16"]');
-  await page.waitForSelector('.grid');
-  await page.waitForTimeout(100);
-  const level17Cols = await page.evaluate(() =>
-    getComputedStyle(document.querySelector('.grid')).getPropertyValue('--cols').trim());
-  assert(level17Cols === '19', `the level picked is level 17's 19-column board (got --cols ${level17Cols})`);
-  const l17ScrollW = await page.evaluate(() => document.documentElement.scrollWidth);
-  assert(await noSidewaysScroll(), `level 17 does not scroll sideways (scrollWidth ${l17ScrollW} <= 390)`);
+  for (let i = 0; i < levelSequences.length; i++) {
+    await page.reload();
+    await page.click(`.level-btn[data-level="${i}"]`);
+    await page.waitForSelector(`.grid[data-level="${i + 1}"]`);
+    const width = await page.evaluate(() => document.documentElement.scrollWidth);
+    assert(await noSidewaysScroll(), `level ${i + 1} does not scroll sideways (scrollWidth ${width} <= 390)`);
+  }
 
   if (consoleErrors.length) {
     console.log('Console errors observed:', consoleErrors);

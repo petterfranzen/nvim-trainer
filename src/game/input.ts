@@ -31,6 +31,21 @@ const SEQUENCES: Record<string, CommandId> = {
 };
 const MAX_SEQUENCE_LEN = Math.max(...Object.keys(SEQUENCES).map((s) => s.length));
 
+/**
+ * Key sequences that are still waiting for another key in Neovim. It uses that
+ * key up whatever it is: dl deletes a character, rl replaces one and gl does
+ * nothing, but none of them moves the cursor right the way l does.
+ */
+const VIM_PENDING = [
+  // One more key to come: Fx, Tx, rx, ma, qa, @a, "a, 'a, ZZ, [x, zt, gx, gra.
+  /^(?:[FTrmq@"'`Z[\]g]|g['`r]|z\d*|zu)$/,
+  // An operator, up to the end of its motion: cw, dfx, diw, dgg, d3l, g~w.
+  /^(?:[cdy<>!=]|g[~uU?qwc@]|z[fy])(?:[1-9]\d*|[vV])*(?:[fFtTiagz'`[\]]|g['`])?$/,
+];
+const isVimPending = (keys: string) => VIM_PENDING.some((pattern) => pattern.test(keys));
+/** A digit is part of a count before a command or right after an operator (d3l), but not in r3 or df3. */
+const TAKES_COUNT = /^[cdy<>!=]?$/;
+
 /** Keys that open a "{char}" find and swallow the very next key as its target. */
 const FIND_KEYS: Record<string, CommandId> = { f: 'f', t: 't' };
 
@@ -39,9 +54,9 @@ const FIND_KEYS: Record<string, CommandId> = { f: 'f', t: 't' };
  * counts (e.g. "3j"), multi-key sequences (doubled chords gg/dd/yy, and the
  * leader sequence <space>ff), and the character finds f{char}/t{char} - the
  * key after an f or a t is always taken as the target character, whatever it
- * is, until Escape cancels it. A key that can't continue any sequence prefix
- * breaks the pending buffer, just like real Vim breaking a chord on an
- * unexpected key.
+ * is, until Escape cancels it. A command this game doesn't have, such as dl or
+ * gl, is read to its end and then dropped, so its last key never runs as a
+ * motion of its own.
  */
 export class InputBuffer {
   /** 'f' or 't' while the next key is being read as the find's target. */
@@ -52,7 +67,7 @@ export class InputBuffer {
   /** Returns a completed command, or null while still buffering input. */
   handleKey(key: string): ParsedCommand | null {
     if (this.pendingFind) return this.takeFindTarget(key);
-    if (this.takeCountDigit(key)) return null;
+    if (TAKES_COUNT.test(this.pendingSequence) && this.takeCountDigit(key)) return null;
     const sequenced = this.continueSequence(key);
     if (sequenced !== undefined) return sequenced;
     return this.startOrMatch(key);
@@ -103,6 +118,10 @@ export class InputBuffer {
    * Extends an in-progress key sequence. Returns a command when the key
    * completes one, null while it still prefixes one, and undefined to mean
    * "not part of this sequence - process the key fresh".
+   *
+   * A sequence Vim itself is waiting on swallows a key that doesn't complete it.
+   * As with a find, Escape cancels and a bare Shift is ignored, so d$ is not
+   * read as d<Shift> followed by a $ of its own.
    */
   private continueSequence(key: string): ParsedCommand | null | undefined {
     if (!this.pendingSequence) return undefined;
@@ -115,9 +134,18 @@ export class InputBuffer {
       this.pendingSequence = attempt;
       return null;
     }
-    // No sequence still matches; drop the stale buffer and process this
-    // key fresh (it may itself start a new sequence, just like a fresh
-    // key breaking a chord in real Vim doesn't get swallowed).
+    if (isVimPending(this.pendingSequence)) {
+      if (key.length !== 1 && key !== 'Escape' && key !== 'Enter') return null;
+      if (isVimPending(attempt)) {
+        this.pendingSequence = attempt;
+        return null;
+      }
+      this.pendingSequence = '';
+      this.pendingCount = '';
+      return null;
+    }
+    // The <space> leader is a mapping, not an operator: when no mapping
+    // matches, the key is processed fresh.
     this.pendingSequence = '';
     return undefined;
   }
@@ -135,7 +163,7 @@ export class InputBuffer {
       this.pendingSequence = '';
       return { id: SEQUENCES[key], count: this.consumeCount() };
     }
-    if (this.hasPrefixMatch(key)) {
+    if (this.hasPrefixMatch(key) || isVimPending(key)) {
       this.pendingSequence = key;
       return null;
     }
