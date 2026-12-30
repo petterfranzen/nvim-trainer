@@ -39,6 +39,8 @@ function keyHtml(label: string, keys: string[], name: string, cls = ''): string 
 }
 const rowHtml = (keys: string[], cls = '') => `<div class="key-row ${escapeHtml(cls)}">${keys.join('')}</div>`;
 const ESCAPE = keyHtml('Esc', ['Escape'], 'Escape', 'quiet');
+/** Sits where the 123 key was, so the same spot opens and closes the numbers. */
+const BACK = '<button type="button" class="pad-key quiet" aria-label="back to the commands">hjkl</button>';
 
 function commandsHtml(unlocked: ReadonlySet<CommandId>, fresh: readonly CommandId[]): string {
   const rows = ROWS.map((row) => {
@@ -50,7 +52,7 @@ function commandsHtml(unlocked: ReadonlySet<CommandId>, fresh: readonly CommandI
         return keyHtml(id === 'ff' ? info.keys : id, keysOf(id), `${info.keys}: ${info.description}`, cls);
       });
     if (row.includes('h')) {
-      keys.push('<button type="button" class="pad-key quiet" data-digits aria-label="numbers, to repeat a motion">123</button>');
+      keys.push(ESCAPE, '<button type="button" class="pad-key quiet" data-digits aria-label="numbers, to repeat a motion">123</button>');
     }
     return keys.length ? rowHtml(keys, row.includes('h') ? 'walk' : '') : '';
   });
@@ -58,9 +60,8 @@ function commandsHtml(unlocked: ReadonlySet<CommandId>, fresh: readonly CommandI
   return `
     <div class="key-set commands">${rows.join('')}</div>
     <div class="key-set digits">
-      ${rowHtml([...'12345'].map(digit))}
-      ${rowHtml([...'67890'].map(digit))}
-      ${rowHtml([ESCAPE])}
+      ${rowHtml([...[...'12345'].map(digit), ESCAPE])}
+      ${rowHtml([...[...'67890'].map(digit), BACK])}
     </div>`;
 }
 
@@ -92,7 +93,7 @@ export function keypadHtml(state: KeypadState): string {
     case 'finder':
       return finderHtml(state.names);
     case 'card':
-      return `<div class="key-set">${rowHtml([keyHtml('Enter', ['Enter'], 'Enter', 'fresh')])}</div>`;
+      return `<div class="key-set card-keys">${rowHtml([keyHtml('Enter', ['Enter'], 'Enter', 'fresh')])}</div>`;
   }
 }
 
@@ -104,6 +105,12 @@ function press(button: HTMLElement) {
   for (const key of button.dataset.keys!.split(' ')) {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: key === 'Space' ? ' ' : key, bubbles: true, cancelable: true }));
   }
+}
+
+/** For a screen reader or a switch, whose place is lost when the keys change. */
+export function focusFirstKey(pad: HTMLElement) {
+  const keys = [...pad.querySelectorAll<HTMLElement>('.pad-key')];
+  keys.find((key) => getComputedStyle(key).visibility === 'visible')?.focus({ preventScroll: true });
 }
 
 /** Makes the keys inside `pad` work. Its contents may be redrawn at any time. */
@@ -140,7 +147,11 @@ export function listenToKeypad(pad: HTMLElement) {
   pad.addEventListener('contextmenu', (e) => e.preventDefault());
   // A click without a pointer comes from a screen reader or a switch.
   pad.addEventListener('click', (e) => {
-    if (e.detail === 0) use(e.target);
+    if (e.detail !== 0) return;
+    const digitsShown = pad.classList.contains('show-digits');
+    (e.target as HTMLElement).closest<HTMLElement>('.pad-key')?.focus();
+    use(e.target);
+    if (pad.classList.contains('show-digits') !== digitsShown) focusFirstKey(pad);
   });
 }
 

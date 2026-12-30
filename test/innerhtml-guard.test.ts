@@ -15,10 +15,12 @@ function el() {
   return {
     innerHTML: '',
     textContent: '',
-    classList: { add() {}, remove() {}, contains: () => false },
+    classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+    contains: () => false,
+    scrollTo() {},
     style: { setProperty() {} },
     dataset: {} as Record<string, string>,
-    querySelector: (sel: string) => getEl(sel),
+    querySelector: (sel: string): ReturnType<typeof el> => getEl(sel),
   };
 }
 const registry = new Map<string, ReturnType<typeof el>>();
@@ -32,6 +34,13 @@ function fakeContainer() {
 }
 
 function stubDom() {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
   registry.clear();
   const root = el();
   const store = new Map<string, string>();

@@ -372,7 +372,12 @@ body {
   min-height: 0;
   container-type: size;
   display: grid;
-  place-items: center;
+  place-content: safe center;
+  /* A board too big for the screen can be dragged, and follows the player. */
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
 }
 
 /* The light glides along when the player moves. */
@@ -413,7 +418,8 @@ body {
 }
 
 .grid {
-  --fit: min(calc(100cqw / var(--cols)), calc(100cqh / var(--rows)), 72px);
+  /* 18px: the smallest tile that is still easy to read. */
+  --fit: clamp(18px, min(calc(100cqw / var(--cols)), calc(100cqh / var(--rows))), 72px);
   --cell: var(--fit);
   display: grid;
   grid-template-columns: repeat(var(--cols), var(--cell));
@@ -798,9 +804,9 @@ body {
 }
 
 .touch .keypad {
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
+  flex: none;
+  display: grid;
+  align-content: end;
   position: relative;
   z-index: 1; /* above the finder and the level card */
   touch-action: manipulation;
@@ -815,13 +821,41 @@ body {
   gap: 6px;
 }
 
+/* Numbers and commands share one space as high as the higher of the two, so
+   the board stays put when they change places. */
+.keypad .commands,
+.keypad .digits {
+  grid-area: 1 / 1;
+  justify-content: flex-end;
+}
+
 .keypad .digits,
 .keypad.show-digits .commands {
-  display: none;
+  visibility: hidden;
 }
 
 .keypad.show-digits .digits {
-  display: flex;
+  visibility: visible;
+}
+
+/* The way out of a half-typed command. */
+.keypad.pending .pad-key[data-keys='Escape'] {
+  color: var(--accent2);
+  border-color: var(--accent2);
+}
+
+/* Enter comes up under a thumb that may still be walking, so it waits until
+   the level card can be seen. */
+.card-keys {
+  animation: card-keys 0.9s;
+}
+
+@keyframes card-keys {
+  from,
+  to {
+    opacity: 0;
+    pointer-events: none;
+  }
 }
 
 .key-row {
@@ -885,9 +919,25 @@ body {
   gap: 6px;
 }
 
+/* When space runs out, a long hint gives way (and scrolls) before the board. */
+.touch #hud {
+  flex: 0 1000 auto;
+  min-height: 5.4rem;
+  display: flex;
+  flex-direction: column;
+}
+
+.touch .board {
+  flex: 1 1 13.5rem;
+}
+
+.touch .bottom {
+  flex: none;
+}
+
 .touch .hint {
   margin-top: 0.2rem;
-  max-height: 25dvh;
+  min-height: 0;
   overflow-y: auto;
   font-size: 0.8rem;
 }
@@ -938,13 +988,7 @@ body {
 
   .touch #hud {
     grid-area: 1 / 2;
-    display: flex;
-    flex-direction: column;
     min-height: 0;
-  }
-
-  .touch .hint {
-    max-height: none;
   }
 
   .touch .keypad {
@@ -971,6 +1015,10 @@ body {
 
   .stage {
     transition: none;
+  }
+
+  .board {
+    scroll-behavior: auto;
   }
 
   .cell.secret,

@@ -7,7 +7,7 @@ import { commandInfo, ALL_COMMANDS, ABILITY_NAMES, ABILITY_SHORT_NAMES } from '.
 import { getProgress, markCompleted } from './storage.ts';
 import { fuzzyMatch } from './fuzzy.ts';
 import { Glow } from './glow.ts';
-import { keypadHtml, type KeypadState } from './keypad.ts';
+import { focusFirstKey, keypadHtml, type KeypadState } from './keypad.ts';
 import type { Point, AbilityId, CommandId } from './types.ts';
 
 type StepResult = ReturnType<Engine['step']>;
@@ -65,12 +65,15 @@ export class GameController {
   private hud: HTMLElement;
   private message: HTMLElement;
   private status: HTMLElement;
+  private board: HTMLElement;
   private stage: HTMLElement;
   private glow: Glow;
   private overlay: HTMLElement;
   private finder: HTMLElement;
   private keypad: HTMLElement;
   private keypadShown = '';
+  private keypadNote: HTMLElement;
+  private resized = new ResizeObserver(() => this.followPlayer('instant'));
   private keyHandler = (e: KeyboardEvent) => this.onKeyDown(e);
 
   // <space>ff's live search state - see enterSearchMode/renderFinder.
@@ -101,21 +104,26 @@ export class GameController {
       <div id="overlay" class="overlay hidden"></div>
       <div id="finder" class="finder hidden"></div>
       <div id="keypad" class="keypad" role="group" aria-label="Keys"></div>
+      <p id="keypad-note" class="visually-hidden" role="status"></p>
     `;
     this.hud = this.root.querySelector('#hud')!;
     this.grid = this.root.querySelector('#grid')!;
     this.message = this.root.querySelector('#message')!;
     this.status = this.root.querySelector('#status')!;
+    this.board = this.root.querySelector('.board')!;
     this.stage = this.root.querySelector('.stage')!;
     this.glow = new Glow(this.root.querySelector('#glow')!);
     this.overlay = this.root.querySelector('#overlay')!;
     this.finder = this.root.querySelector('#finder')!;
     this.keypad = this.root.querySelector('#keypad')!;
+    this.keypadNote = this.root.querySelector('#keypad-note')!;
+    this.resized.observe(this.board);
     document.addEventListener('keydown', this.keyHandler);
   }
 
   destroy() {
     document.removeEventListener('keydown', this.keyHandler);
+    this.resized.disconnect();
   }
 
   start(levelIndex: number) {
@@ -133,6 +141,7 @@ export class GameController {
     this.setMessage('');
     this.renderLevelInfo();
     this.renderAll();
+    this.followPlayer('instant');
   }
 
   /**
@@ -157,6 +166,8 @@ export class GameController {
   }
 
   private onKeyDown(e: KeyboardEvent) {
+    // Enter and Space belong to a focused button, which clicks itself.
+    if (OVERLAY_ADVANCE_KEYS.has(e.key) && e.target instanceof HTMLButtonElement) return;
     this.handleKey(e);
     this.renderKeypad();
   }
@@ -398,6 +409,19 @@ export class GameController {
     this.renderLight();
     this.renderStatus();
     this.renderKeypad();
+    this.followPlayer('auto');
+  }
+
+  /** On a board too big for the screen, keeps the player in the middle. */
+  private followPlayer(behavior: ScrollBehavior) {
+    if (!this.engine) return;
+    const { grid, player } = this.engine.state;
+    const cell = this.stage.offsetWidth / grid[0].length;
+    this.board.scrollTo({
+      left: (player.x + 0.5) * cell - this.board.clientWidth / 2,
+      top: (player.y + 0.5) * cell - this.board.clientHeight / 2,
+      behavior,
+    });
   }
 
   /** Tells style.css where the light falls: around the player and the goal. */
@@ -427,6 +451,7 @@ export class GameController {
   }
 
   private renderKeypad() {
+    this.keypad.classList.toggle('pending', this.input.displayBuffer !== '');
     const state = this.keypadState();
     const html = keypadHtml(state);
     if (html === this.keypadShown) return; // a key being held down stays in place
@@ -437,7 +462,10 @@ export class GameController {
       this.keypad.style.setProperty('min-height', `${this.keypad.offsetHeight}px`);
     }
     this.keypadShown = html;
+    const hadFocus = this.keypad.contains(document.activeElement);
     this.keypad.innerHTML = html;
+    this.keypadNote.textContent = this.keypad.querySelector('.key-note')?.textContent ?? '';
+    if (hadFocus) focusFirstKey(this.keypad);
   }
 
   /** The parts of the HUD that stay the same through a level. */

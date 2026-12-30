@@ -48,7 +48,7 @@ Other scripts:
 npm run build          # production build to dist/
 npm run preview        # preview the production build
 npm run playtest       # headless Playwright run through all 19 levels
-npm run playtest:thumb # all 19 levels again, by tapping the on-screen keys, on three phone sizes
+npm run playtest:thumb # all 19 levels again, by tapping the on-screen keys, on five phone sizes
 npm run playtest:edge  # headless check of locked-command feedback, save/continue, the finder, and backtracking
 npm run invariants     # prove each level's rule: no earlier command can skip it, and the chasm/phase gates hold
 npm run pictures       # redraw the share picture and phone icon in public/
@@ -90,8 +90,11 @@ one can still play: on a touch screen the commands unlocked so far appear as
 keys under the board (`src/game/keypad.ts`). They send the same keydown events
 a keyboard would, so the parser and the rules are the same. The keys follow
 the game: after `f` they are the characters on your row, in the finder they
-are letters, and `123` gives a count. Hold `h` `j` `k` `l` to keep walking.
+are letters, and `123` gives a count. `Esc` is always there. Hold `h` `j` `k` `l` to keep walking.
 Typing on a real keyboard puts them away.
+
+Tiles never get smaller than 18 px. A board too big for the screen follows the
+player, and can be dragged to look around.
 
 ## Publishing
 
@@ -304,7 +307,7 @@ src/
     controller.ts        - glues engine+input+render+storage into a playable level, plus the finder overlay
 scripts/
   playtest.mjs          - headless end-to-end playtest of all 19 levels
-  playtest-thumb.mjs     - the same solutions, tapped on the on-screen keys at three phone sizes
+  playtest-thumb.mjs     - the same solutions, tapped on the on-screen keys at five phone sizes
   solutions.mjs          - the keys that solve each level, shared by the two above
   playtest-edge.mjs      - headless check of locked commands, save/continue, the finder, and backtracking
   pictures.mjs           - draws the share picture and the phone icon
@@ -332,9 +335,8 @@ test/                   - vitest unit tests
   would change text in Neovim and `gl` is unmapped, so none of them runs its
   last key as a motion here either. That goes for every operator and every
   key that waits for another one. `Esc` cancels a half-typed command.
-- **No arrow-key fallback and no on-screen buttons.** Intentional, per the
-  brief, but it does mean the game is unplayable without a physical
-  keyboard - no mobile/touch support.
+- **No arrow-key fallback.** Intentional, per the brief. The on-screen keys
+  for phones are the Vim keys too.
 - **Command scope has grown well beyond the original v1 MVP** (`hjkl`,
   `w/b/e`, `0/$`, `gg/G`, `dd`, `yy/p`, the finds `f`/`t`/`;`, plus a
   count-prefix bonus) -

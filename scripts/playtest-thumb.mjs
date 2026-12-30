@@ -1,4 +1,4 @@
-// Plays all 19 levels on three phone sizes using only the keys on the screen:
+// Plays all 19 levels on five phone sizes using only the keys on the screen:
 // the same solutions as playtest.mjs, tapped instead of typed.
 //
 // Needs the app running, like playtest.mjs. PICTURES=some/folder also saves a
@@ -12,6 +12,9 @@ const SIZES = [
   { width: 390, height: 844 },
   { width: 360, height: 640 },
   { width: 844, height: 390 },
+  // Small phones with the browser's bars showing.
+  { width: 375, height: 553 },
+  { width: 667, height: 331 },
 ];
 
 function assert(cond, msg) {
@@ -39,20 +42,36 @@ const layoutProblems = (page) =>
     const box = (selector) => document.querySelector(selector).getBoundingClientRect();
     const { scrollWidth, scrollHeight } = document.documentElement;
     if (scrollWidth > innerWidth || scrollHeight > innerHeight) problems.push(`page is ${scrollWidth}x${scrollHeight}`);
-    const [grid, pad, hud] = [box('.grid'), box('.keypad'), box('#hud')];
+    const [grid, pad, hud] = [box('.board'), box('.keypad'), box('#hud')];
     const overlap = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
     if (overlap(grid, pad) || overlap(grid, hud) || overlap(hud, pad)) problems.push('board, hint and keys overlap');
     for (const [name, r] of Object.entries({ grid, pad, hud })) {
       if (r.left < 0 || r.top < 0 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) problems.push(`${name} leaves the screen`);
     }
     const cell = box('.cell').width;
-    if (cell < 14) problems.push(`a tile is only ${cell.toFixed(1)} px`);
+    if (cell < 18) problems.push(`a tile is only ${cell.toFixed(1)} px`);
+    const player = box('.player');
+    if (player.left < grid.left - 1 || player.right > grid.right + 1 || player.top < grid.top - 1 || player.bottom > grid.bottom + 1) {
+      problems.push('the player is out of sight');
+    }
+    const rows = Math.min(7, document.querySelectorAll('.cell').length / getComputedStyle(document.querySelector('.grid')).getPropertyValue('--cols'));
+    if (grid.height < rows * cell - 1) problems.push(`only ${(grid.height / cell).toFixed(1)} rows in sight`);
     for (const key of document.querySelectorAll('.pad-key')) {
       const r = key.getBoundingClientRect();
       if (r.width && (r.width < 44 || r.height < 44)) problems.push(`key ${key.textContent} is ${r.width}x${r.height}`);
     }
     return problems.join('; ');
   });
+
+/** The board glides after the player, so give it a moment before complaining. */
+async function settledLayout(page) {
+  let problems = await layoutProblems(page);
+  for (let i = 0; problems && i < 20; i++) {
+    await page.waitForTimeout(50);
+    problems = await layoutProblems(page);
+  }
+  return problems;
+}
 
 async function playthrough(browser, size) {
   const name = `${size.width}x${size.height}`;
@@ -72,27 +91,67 @@ async function playthrough(browser, size) {
   for (const [i, { title, keys }] of levelSequences.entries()) {
     await page.waitForSelector(`.grid[data-level="${i + 1}"]`);
     await picture(`level-${String(i + 1).padStart(2, '0')}`);
-    let problems = await layoutProblems(page);
-    const boardSize = async () => JSON.stringify(await page.locator('.grid').boundingBox());
+    let problems = await settledLayout(page);
+    let lastTap;
+    const boardSize = async () => JSON.stringify(await page.locator('.board').boundingBox());
     const sizeAtStart = await boardSize();
     for (const tap of toTaps(keys)) {
-      if (/^[1-9]$/.test(tap)) await page.tap('[data-digits]');
+      if (/^[1-9]$/.test(tap)) {
+        await page.tap('[data-digits]');
+        problems ||= (await boardSize()) !== sizeAtStart && 'the board moved for the numbers';
+      }
+      if (i === 0) {
+        const r = await key(tap).boundingBox();
+        lastTap = [r.x + r.width / 2, r.y + r.height / 2];
+      }
       await key(tap).tap();
       if (!problems) {
-        problems = await layoutProblems(page);
+        problems = await settledLayout(page);
         if (!problems && (await boardSize()) !== sizeAtStart) problems = 'the board moved';
         if (problems) problems = `after ${tap}: ${problems}`;
       }
       if (tap === 'Space f f' || (i === 17 && tap === 't')) await picture(`level-${i + 1}-after-${tap.replaceAll(' ', '')}`);
     }
     await page.waitForSelector('.overlay-box');
+    if (i === 0) {
+      // One tap too many, on the spot of the last one.
+      await page.touchscreen.tap(...lastTap);
+      await page.waitForTimeout(150);
+      assert(await page.locator('.overlay-box').isVisible(), 'one tap too many does not skip the level card');
+    }
     if (i === 4) await picture('card');
     assert(!problems, `level ${i + 1} (${title}) is finished by thumb and fits${problems ? `: ${problems}` : ''}`);
     await key('Enter').tap();
   }
   assert((await page.locator('.title-progress').textContent()).includes('19/19'), 'all 19 levels are saved as done');
 
+  for (const level of [10, 17, 18]) {
+    await page.tap(`.level-btn[data-level="${level - 1}"]`);
+    await page.waitForSelector(`.grid[data-level="${level}"]`);
+    const problems = await settledLayout(page);
+    await picture(`replay-${level}`);
+    assert(!problems, `level ${level} replayed with every key fits${problems ? `: ${problems}` : ''}`);
+    await page.tap('#levels-btn');
+  }
+
   await page.tap('.level-btn[data-level="0"]');
+  const boardBox = async () => JSON.stringify(await page.locator('.board').boundingBox());
+  const before = await boardBox();
+  await page.tap('[data-digits]');
+  assert((await boardBox()) === before, 'the numbers do not move the board');
+  await key('5').tap();
+  assert((await page.locator('.buffer').textContent()) === '5', 'a count shows in the status line');
+  await key('Escape').tap();
+  assert((await page.locator('.buffer').textContent()) === '', 'and Esc, in sight, cancels it');
+
+  // The way a screen reader presses keys: a click without a pointer.
+  await key('f').evaluate((button) => button.click());
+  assert((await page.locator('#keypad-note').textContent()) !== '', 'a find says what it waits for');
+  const focused = () => page.evaluate(() => document.activeElement.dataset.keys ?? document.activeElement.tagName);
+  assert((await focused()) !== 'BODY', 'focus stays on the keys when they change');
+  await page.keyboard.press('Space');
+  assert((await page.locator('#keypad-note').textContent()) === '', 'Space presses the focused key');
+
   const moves = async () => Number((await page.locator('.moves').textContent()).match(/\d+/)[0]);
   const l = await key('l').boundingBox();
   await page.mouse.move(l.x + 10, l.y + 10);
