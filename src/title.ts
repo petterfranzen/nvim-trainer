@@ -69,7 +69,7 @@ export function titleScreenHtml(progress: TitleProgress): string {
   return `
     <div class="title-screen">
       <h1><span class="visually-hidden">VIM QUEST</span><pre class="title-art" aria-hidden="true">${TITLE_ART}</pre></h1>
-      <div class="title-run" aria-hidden="true"><i></i><b>@</b><em>G</em></div>
+      <div class="title-run" aria-hidden="true"><i></i><b>@</b><em>&gt;</em></div>
       <p class="subtitle">Learn Vim's motions by escaping an ASCII dungeon.</p>
       ${
         hasProgress

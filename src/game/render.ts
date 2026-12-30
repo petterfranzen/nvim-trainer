@@ -4,7 +4,7 @@ import { escapeHtml } from './escape.ts';
 const TILE_CLASS: Record<Tile, string> = {
   '#': 'wall',
   '.': 'floor',
-  G: 'goal',
+  '>': 'goal',
   x: 'marker',
   X: 'hazard',
   '~': 'pit',

@@ -192,8 +192,8 @@ function runAction(engine, def, action) {
 // and below so only horizontal motion matters.
 // ---------------------------------------------------------------------------
 const probeRow = (row) => ({ id: 0, title: 'probe', unlocks: [], hint: '', grid: ['#'.repeat(row.length), row, '#'.repeat(row.length)] });
-const CHASM_ROW = '#@..CCCC..G#';
-const PHASE_ROW = '#@..PPPP..G#';
+const CHASM_ROW = '#@..CCCC..>#';
+const PHASE_ROW = '#@..PPPP..>#';
 
 const ALL_MOTIONS = ['h', 'j', 'k', 'l', '0', '$', 'gg', 'G', 'w', 'b', 'e'];
 
@@ -354,14 +354,14 @@ function checkWalks() {
   }
 }
 
-// Level 18 teaches t as well as f, so tG has to be a safe way to finish, not a mine.
+// Level 18 teaches t as well as f, so t> has to be a safe way to finish, not a mine.
 function checkTillIsSafe() {
   const def = LEVELS[17];
   const own = unlockedUpTo(17);
   const engine = new Engine(def, own.abilities);
   engine.state.player = { x: 8, y: 5 };
-  const landed = engine.find('G', true, 1).kind;
-  check(landed === 'moved' && engine.step(1, 0).kind === 'won', `L18 "${def.title}": tG stops on a safe tile, one step from the goal (${landed})`);
+  const landed = engine.find('>', true, 1).kind;
+  check(landed === 'moved' && engine.step(1, 0).kind === 'won', `L18 "${def.title}": t> stops on a safe tile, one step from the goal (${landed})`);
 }
 
 /** Level 19: one find goes out to the key, ; carries on, , comes back, and T ends on the shaft beside a mine. */
@@ -422,16 +422,16 @@ function findLanding(def, x, run) {
 
 function checkFindMotion() {
   // x sits at columns 3 and 5; the player starts at 1.
-  const two = probeRow('#@.x.x..G#');
+  const two = probeRow('#@.x.x..>#');
   check(findLanding(two, 1, (e) => e.find('x', false, 1)).x === 3, 'f{x} moves to the next x to the right');
   check(findLanding(two, 1, (e) => e.find('x', false, 2)).x === 5, 'a count finds the Nth occurrence: 2fx reaches the second x');
   check(findLanding(two, 1, (e) => e.find('x', true, 1)).x === 2, 't{x} stops one tile before the next x');
   check(findLanding(two, 1, (e) => { e.find('x', false, 1); return e.repeatFind(1); }).x === 5, '; repeats the last find (fx then ; reaches the second x)');
   check(findLanding(two, 1, (e) => { e.find('x', true, 1); return e.repeatFind(1); }).x === 4, '; repeats a t too (tx then ; reaches the next x\u2019s left edge)');
   check(findLanding(two, 1, (e) => e.find('Q', false, 1)).kind === 'blocked', 'a find for a character that is not there leaves you put');
-  check(findLanding(probeRow('#@.#.x..G#'), 1, (e) => e.find('x', false, 1)).kind === 'blocked', 'a wall ends the search: f cannot find past it');
+  check(findLanding(probeRow('#@.#.x..>#'), 1, (e) => e.find('x', false, 1)).kind === 'blocked', 'a wall ends the search: f cannot find past it');
   for (const [name, barrier] of [['wall', '#'], ['closed door', 'D']]) {
-    const beside = findLanding(probeRow(`#@.x.${barrier}.xG#`), 1, (e) => { e.find('x', true, 1); e.step(1, 0); e.step(1, 0); return e.repeatFind(1); });
+    const beside = findLanding(probeRow(`#@.x.${barrier}.x>#`), 1, (e) => { e.find('x', true, 1); e.step(1, 0); e.step(1, 0); return e.repeatFind(1); });
     check(beside.kind === 'blocked' && beside.x === 4, `; after a t is stopped by a ${name} right beside the player`);
   }
   // The same row from its right end: x at 5 is the first one back, 3 the second.
@@ -441,18 +441,18 @@ function checkFindMotion() {
   check(findLanding(two, 7, (e) => { e.find('x', true, 1, -1); return e.repeatFind(1); }).x === 4, '; after a T goes on to the left');
   check(findLanding(two, 1, (e) => { e.find('x', false, 2); return e.repeatFind(1, true); }).x === 3, ', repeats the last find the other way');
   check(findLanding(two, 1, (e) => { e.find('x', false, 2); e.repeatFind(1, true); return e.repeatFind(1); }).x === 5, '; after a , still goes the original way');
-  check(findLanding(probeRow('#@x.#..G#'), 6, (e) => e.find('x', false, 1, -1)).kind === 'blocked', 'a wall ends the search to the left too');
+  check(findLanding(probeRow('#@x.#..>#'), 6, (e) => e.find('x', false, 1, -1)).kind === 'blocked', 'a wall ends the search to the left too');
   check(findLanding(two, 1, (e) => e.repeatFind(1)).kind === 'noop', '; with no previous find does nothing');
 }
 
 function checkBaselineTiles() {
-  const hazard = probeRow('#@.X..G#');
+  const hazard = probeRow('#@.X..>#');
   check(probeAt(hazard, [], 2).step(1, 0).kind === 'zapped', 'stepping onto a hazard (X) zaps you back to the start');
   check(probeAt(hazard, [], 1).lineEnd().kind === 'won', 'a jump sails clean over a hazard');
   for (const [name, move] of [['$', (e) => e.lineEnd()], ['w', (e) => e.wordForward()], ['e', (e) => e.wordEnd()], ['f', (e) => e.find('X', false, 1)]]) {
     check(move(probeAt(probeRow('#@.~~X#'), [], 2)).kind === 'zapped', `a jump that lands on a hazard zaps you too (${name})`);
   }
-  const pit = probeRow('#@.~~.G#');
+  const pit = probeRow('#@.~~.>#');
   check(probeAt(pit, [], 2).step(1, 0).kind === 'blocked', 'a pit (~) blocks a step');
   check(probeAt(pit, [], 1).lineEnd().kind === 'won', 'a jump crosses a pit');
 }

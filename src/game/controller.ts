@@ -427,8 +427,8 @@ export class GameController {
   /** Tells style.css where the light falls: around the player and the goal. */
   private renderLight() {
     const { grid, player } = this.engine.state;
-    const goalRow = grid.findIndex((row) => row.includes('G'));
-    const goal = goalRow < 0 ? player : { x: grid[goalRow].indexOf('G'), y: goalRow };
+    const goalRow = grid.findIndex((row) => row.includes('>'));
+    const goal = goalRow < 0 ? player : { x: grid[goalRow].indexOf('>'), y: goalRow };
     const place = (name: string, at: Point) => {
       this.stage.style.setProperty(`--${name}-x`, `${((at.x + 0.5) / grid[0].length) * 100}%`);
       this.stage.style.setProperty(`--${name}-y`, `${((at.y + 0.5) / grid.length) * 100}%`);

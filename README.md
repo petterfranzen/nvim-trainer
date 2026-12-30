@@ -173,8 +173,8 @@ character has to be somewhere you can see it. If it isn't there (or is on
 the other side of you) you don't move. Counts work as usual (`2fx` is the second `x`),
 and after a find key the very next character you type is always taken as the
 target - even when it's a command key or a digit - with `Esc` to cancel (a
-bare `Shift`, `CapsLock` or arrow keydown is ignored, so `t` then Shift+`G`
-still finds `G`). Levels 18 and 19
+bare `Shift`, `CapsLock` or arrow keydown is ignored, so `t` then Shift+`>`
+still finds `>`). Levels 18 and 19
 lay a few `x`-marked tiles down as the things to aim at; the mark is
 walkable floor, lit up so a find has something visible to land on.
 
@@ -224,7 +224,8 @@ previously-learned commands together from level 7 on); levels 10-17 layer
 in the two permanent upgrades above at bigger scale, and levels 18-19
 close the run with the character finds:
 
-1. **First Steps** - `h j k l`. A snaking corridor; pure basic movement.
+1. **First Steps** - `h j k l`. A short corridor that needs all four keys, to the
+   goal: the stairs `>`.
 2. **Line Endings** - `0 $`. A hazard-laced row; `0`/`$` jump clear over
    the hazards that block a step-by-step walk.
 3. **Word Hops** - `w b e`. Floor "words" separated by pits; only word

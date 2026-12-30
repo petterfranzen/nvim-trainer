@@ -1,7 +1,7 @@
 // The keys that solve each level the way it is meant to be solved. Shared by
 // playtest.mjs (typed) and playtest-thumb.mjs (tapped on the screen).
 export const levelSequences = [
-  { title: 'First Steps', keys: ['8', 'l', '2', 'j', '8', 'h', '2', 'j', '8', 'l', '2', 'j'] },
+  { title: 'First Steps', keys: ['l', 'l', 'l', 'j', 'j', 'j', 'h', 'h', 'k'] },
   { title: 'Line Endings', keys: ['$', 'j', 'j', '0', 'j', 'j', '$', 'j', 'j', '0'] },
   // Step up to the pit, then hop it with w - the pits sit on both sides of
   // the goal so a line jump ($) only lands past it, never on it.
@@ -33,8 +33,8 @@ export const levelSequences = [
   { title: 'The Grid', keys: ['j', '$', 'j', 'j', '0', 'j', 'j', '$', 'j', 'j', '0', 'y', 'y', ' ', 'f', 'f', 'x', 'Enter', 'p', 'l', 'l'] },
   // The finds, one of each: f{x} onto the first x mark, ; on to the second
   // (the shaft column), G down, ; again to the next corridor's mark, G down
-  // once more, then t{G} to stop just short of the goal and l on to it.
-  { title: 'Sight Lines', keys: ['f', 'x', ';', 'G', ';', 'G', 't', 'G', 'l'] },
+  // once more, then t{>} to stop just short of the goal and l on to it.
+  { title: 'Sight Lines', keys: ['f', 'x', ';', 'G', ';', 'G', 't', '>', 'l'] },
   // One find out to the key and , back to the door, then T{X} to the last shaft.
   { title: 'Look Back', keys: ['F', 'x', ';', ';', 'G', 'y', 'y', 'g', 'g', ',', ',', 'p', 'G', 'T', 'X', 'G'] },
 ];

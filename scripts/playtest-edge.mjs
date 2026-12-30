@@ -39,7 +39,7 @@ async function main() {
   assert((await page.locator('.moves').textContent()).includes('moves: 0'), 'a find pressed before it is unlocked does not move the player');
 
   console.log('== Mid-game persistence (reload keeps you on the title, not mid-level) ==');
-  for (const k of ['8', 'l', '2', 'j', '8', 'h', '2', 'j', '8', 'l', '2', 'j']) {
+  for (const k of ['l', 'l', 'l', 'j', 'j', 'j', 'h', 'h', 'k']) {
     await page.keyboard.press(k);
   }
   await page.waitForSelector('.overlay-box');
@@ -177,14 +177,14 @@ async function main() {
   assert((await page.locator('.moves').textContent()).includes('moves: 2'), '; repeats the find as one more move');
 
   // Down the rest of the level with a real keyboard's Shift in the way:
-  // t<Shift>G must find G, not Shift, and stop one tile short of the goal.
+  // t<Shift>> must find >, not Shift, and stop one tile short of the goal.
   for (const k of ['G', ';', 'G']) await page.keyboard.press(k);
   await page.keyboard.press('t');
   await page.keyboard.down('Shift');
-  await page.keyboard.press('G');
+  await page.keyboard.press('>');
   await page.keyboard.up('Shift');
   await page.waitForTimeout(50);
-  assert((await page.locator('.moves').textContent()).includes('moves: 6'), 't with a Shift keydown in front of G finds G, not Shift');
+  assert((await page.locator('.moves').textContent()).includes('moves: 6'), 't with a Shift keydown in front of > finds >, not Shift');
   await page.keyboard.press('l'); // one step on to the goal
   await page.waitForSelector('.overlay-box');
   const findOverlay = await page.locator('.overlay-box').textContent();

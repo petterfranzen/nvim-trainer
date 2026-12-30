@@ -14,13 +14,13 @@ const BOARD = [
   '#################..#',
   '#..OO...~~...K.....#',
   '#..#################',
-  '#......XX....x...DG#',
+  '#......XX....x...D>#',
   '####################',
 ];
-const KINDS = { '#': 'wall', '@': 'player', G: 'goal', X: 'hazard', '~': 'pit', O: 'item', K: 'item', D: 'door', x: 'mark' };
+const KINDS = { '#': 'wall', '@': 'player', '>': 'goal', X: 'hazard', '~': 'pit', O: 'item', K: 'item', D: 'door', x: 'mark' };
 const cells = BOARD.join('')
   .split('')
-  .map((c) => `<i class="${KINDS[c] ?? ''}">${c === '.' ? '&middot;' : c}</i>`)
+  .map((c) => `<i class="${KINDS[c] ?? ''}">${{ '.': '&middot;', '>': '&gt;' }[c] ?? c}</i>`)
   .join('');
 
 const share = `<style>

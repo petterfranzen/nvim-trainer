@@ -152,6 +152,9 @@ async function playthrough(browser, size) {
   await page.keyboard.press('Space');
   assert((await page.locator('#keypad-note').textContent()) === '', 'Space presses the focused key');
 
+  // Level 5 starts on a row long enough to still be walking when the finger lifts.
+  await page.tap('#levels-btn');
+  await page.tap('.level-btn[data-level="4"]');
   const moves = async () => Number((await page.locator('.moves').textContent()).match(/\d+/)[0]);
   const l = await key('l').boundingBox();
   await page.mouse.move(l.x + 10, l.y + 10);
@@ -159,7 +162,7 @@ async function playthrough(browser, size) {
   await page.waitForTimeout(900);
   await page.mouse.up();
   const held = await moves();
-  assert(held > 2, `holding a walk key keeps walking (${held} moves)`);
+  assert(held > 2 && held < 8, `holding a walk key keeps walking (${held} moves)`);
   await page.waitForTimeout(300);
   assert((await moves()) === held, 'and lifting the finger stops');
 

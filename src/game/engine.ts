@@ -83,11 +83,11 @@ function parseLevel(def: LevelDef): { grid: Tile[][]; start: Point } {
   return { grid, start };
 }
 
-/** Finds the single goal-bearing tile ('G' when open, or 'O' rubble covering it). */
+/** Finds the single goal-bearing tile ('>' when open, or 'O' rubble covering it). */
 function findGoal(grid: Tile[][]): Point {
   for (let y = 0; y < grid.length; y++) {
     for (let x = 0; x < grid[y].length; x++) {
-      if (grid[y][x] === 'G' || grid[y][x] === 'O') return { x, y };
+      if (grid[y][x] === '>' || grid[y][x] === 'O') return { x, y };
     }
   }
   return { x: 0, y: 0 };
