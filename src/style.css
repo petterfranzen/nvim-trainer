@@ -1089,7 +1089,6 @@ body {
   }
 }
 
-/* Honour a request for less motion: no afterglow, no waiting for the card. */
 /* A device that cannot keep up gets its frames back first; see pace.ts. */
 .calm .glow {
   display: none;
@@ -1099,6 +1098,7 @@ body {
   transition: none;
 }
 
+/* Honour a request for less motion: no afterglow, no waiting for the card. */
 @media (prefers-reduced-motion: reduce) {
   .glow {
     display: none;

@@ -50,7 +50,7 @@ export const LEVELS: LevelDef[] = [
     id: 3,
     title: 'Word Hops',
     unlocks: ['w', 'b', 'e'],
-    hint: 'Press w to hop the pits (~) to the next word: a stretch of floor.',
+    hint: "Hop over the pits (~): w goes to the next word, b goes back a word, and e goes to a word's end. Here, a word is a stretch of floor.",
     inRealVim: 'a word is a run of letters, digits and underscores, or a run of punctuation. w, b and e also move across lines.',
     grid: [
       '############',

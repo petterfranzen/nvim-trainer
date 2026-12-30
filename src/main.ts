@@ -8,7 +8,11 @@ import { ignoreStrayClicks } from './stray-clicks.ts';
 const app = document.querySelector<HTMLDivElement>('#app')!;
 let controller: GameController | null = null;
 
+/** How long the start page ignores presses meant for the screen before it. */
+const SETTLE_MS = 500;
+
 function showTitle() {
+  const fromGame = controller !== null;
   if (controller) {
     controller.destroy();
     controller = null;
@@ -18,7 +22,19 @@ function showTitle() {
   // Open the title with the main button focused (Start, or the continue
   // level when there is saved progress): titleScreenHtml marks it
   // `autofocus`, so Enter starts the game without a Tab first.
-  app.querySelector<HTMLButtonElement>('[autofocus]')?.focus();
+  const page = app.querySelector<HTMLElement>('.title-screen')!;
+  const focusMain = () => page.querySelector<HTMLButtonElement>('[autofocus]')?.focus();
+  if (fromGame) {
+    page.inert = true;
+    setTimeout(() => {
+      page.inert = false;
+      focusMain();
+    }, SETTLE_MS);
+  } else focusMain();
+  // A key still held down from the game must not press the button either.
+  page.addEventListener('keydown', (e) => {
+    if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault();
+  });
 
   app.querySelector('#start-btn')?.addEventListener('click', () => {
     startGame(getInitialLevel());

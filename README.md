@@ -99,7 +99,7 @@ on, and a hint too long for the screen says "more"; tap it to read on.
 
 The keys act when a finger lands, so the page can change before it lifts.
 `src/stray-clicks.ts` makes sure that whatever appears under the finger is not
-pressed.
+pressed, and the start page ignores presses for half a second after a level.
 
 The glow is dropped on a device that can't keep up (`src/game/pace.ts`).
 

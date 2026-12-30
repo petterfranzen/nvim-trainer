@@ -87,18 +87,34 @@ async function main() {
       assert(overlayText.includes('Level Complete'), `level ${i + 1} shows Level Complete overlay`);
     }
     if (title === 'Clear the Rubble') assert(overlayText.includes('In real Vim: dd deletes the whole line'), 'the card says how dd differs in real Vim');
+    if (isLast) break;
     await page.keyboard.press('Enter');
     await page.waitForTimeout(50);
   }
 
   console.log('== Back at title screen after finishing ==');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(100);
+  await page.keyboard.press('Enter'); // a double press
+  for (let i = 0; i < 16; i++) {
+    await page.keyboard.down('Enter'); // then held down until well after the page has settled
+    await page.waitForTimeout(50);
+  }
+  await page.keyboard.up('Enter');
   await assert(await page.locator('h1:has-text("VIM QUEST")').isVisible(), 'returned to title screen');
   const progressText = await page.locator('.title-progress').textContent();
   assert(progressText.includes('19/19'), `localStorage progress shows 19/19 complete (got "${progressText}")`);
 
+  const focusedLevel = await page.evaluate(() => document.activeElement.dataset.level);
+  assert(focusedLevel === '18', 'the last level has the focus on the start page');
+  await page.keyboard.press('Enter');
+  assert(await page.locator('.grid[data-level="19"]').isVisible(), 'a new press of Enter opens it');
+  await page.click('#levels-btn');
+
   console.log('== Start Over asks first (keyboard and mouse) ==');
   const saved = () => page.evaluate(() => localStorage.getItem('nvim-trainer:progress'));
   const before = await saved();
+  await page.reload();
   await page.focus('#restart-btn');
   for (let i = 0; i < 5; i++) await page.keyboard.down('Enter'); // held down, so it repeats
   await page.keyboard.up('Enter');

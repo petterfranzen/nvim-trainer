@@ -221,12 +221,24 @@ async function strayTaps(browser, size) {
       const box = await enter.boundingBox();
       await page.touchscreen.tap(box.x + box.width * across, box.y + box.height * down);
       await page.waitForTimeout(60);
-      const asked = (await onStartPage()) && (await page.locator('#restart-ask').isVisible());
-      if (!(await onStartPage()) || asked || (await saved()) !== 19) wrong.push(`${across},${down}`);
+      const untouched = async () =>
+        (await onStartPage()) && !(await page.locator('#restart-ask').isVisible()) && (await saved()) === 19;
+      if (!(await untouched())) wrong.push(`${across},${down}`);
+      await page.touchscreen.tap(box.x + box.width * across, box.y + box.height * down);
+      await page.waitForTimeout(60);
+      if (!(await untouched())) wrong.push(`${across},${down} (second tap)`);
       if (!(await onStartPage())) await page.reload();
     }
   }
   assert(!wrong.length, `${name}: the last Enter presses nothing on the start page ${wrong.join(' ')}`);
+
+  await page.tap('.level-btn[data-level="18"]');
+  const levels = await page.locator('#levels-btn').boundingBox();
+  for (let i = 0; i < 2; i++) {
+    await page.touchscreen.tap(levels.x + levels.width / 2, levels.y + levels.height / 2);
+    await page.waitForTimeout(60);
+  }
+  assert((await onStartPage()) && !(await page.locator('#restart-ask').isVisible()), `${name}: a double tap on Levels only opens the start page`);
 
   // Start Over: a double tap, then each answer.
   await page.locator('#restart-btn').scrollIntoViewIfNeeded();

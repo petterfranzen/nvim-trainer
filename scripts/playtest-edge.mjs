@@ -61,6 +61,7 @@ async function main() {
   console.log('== The Levels button ==');
   await page.click('#levels-btn');
   assert(await page.locator('.level-select').isVisible(), 'Levels goes back to the level list');
+  await page.waitForSelector('.level-btn:focus'); // the start page takes half a second to settle
   await page.keyboard.press('j');
   await page.keyboard.press('Enter');
   assert((await page.locator('.moves').textContent()).includes('moves: 0'), 'Enter opens the next level, and the game left behind hears no keys');
