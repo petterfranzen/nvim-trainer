@@ -23,14 +23,18 @@ function showTitle() {
   // level when there is saved progress): titleScreenHtml marks it
   // `autofocus`, so Enter starts the game without a Tab first.
   const page = app.querySelector<HTMLElement>('.title-screen')!;
-  const focusMain = () => page.querySelector<HTMLButtonElement>('[autofocus]')?.focus();
+  const main = page.querySelector<HTMLButtonElement>('[autofocus]');
+  main?.focus();
   if (fromGame) {
+    // The focus has scrolled the page to its place. Only the focus itself waits:
+    // a page that moved later would put another level under the finger.
+    main?.blur();
     page.inert = true;
     setTimeout(() => {
       page.inert = false;
-      focusMain();
+      main?.focus({ preventScroll: true });
     }, SETTLE_MS);
-  } else focusMain();
+  }
   // A key still held down from the game must not press the button either.
   page.addEventListener('keydown', (e) => {
     if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault();

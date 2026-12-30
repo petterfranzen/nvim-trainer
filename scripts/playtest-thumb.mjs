@@ -240,6 +240,17 @@ async function strayTaps(browser, size) {
   }
   assert((await onStartPage()) && !(await page.locator('#restart-ask').isVisible()), `${name}: a double tap on Levels only opens the start page`);
 
+  // The page is where it will stay, so a finger finds the level it aimed at.
+  const place = () => page.evaluate(() => {
+    const { top, bottom } = document.querySelector('[autofocus]').getBoundingClientRect();
+    return { scrollY, inSight: top >= 0 && bottom <= innerHeight };
+  });
+  const atFirst = await place();
+  assert(atFirst.inSight, `${name}: the start page opens at the newest level`);
+  await page.waitForSelector('.level-btn:focus');
+  await page.waitForTimeout(100);
+  assert((await place()).scrollY === atFirst.scrollY, `${name}: the start page does not move when it gets the focus`);
+
   // Start Over: a double tap, then each answer.
   await page.locator('#restart-btn').scrollIntoViewIfNeeded();
   const box = await page.locator('#restart-btn').boundingBox();
