@@ -18,10 +18,15 @@ const TILE_CLASS: Record<Tile, string> = {
   '@': 'floor',
 };
 
+/** The cells last drawn in each container. */
+const drawn = new WeakMap<HTMLElement, string[]>();
+
 /**
- * `fileIcons` maps "x,y" -> that position's file icon (see LevelDef.files)
- * - only 'F' tiles ever look it up, so every other tile ignores it
- * entirely. Optional: levels with no files array just render a plain 'F'.
+ * Draws the board. A level that is already on screen only gets the tiles that
+ * changed, since a new tile costs far more than an old one left alone.
+ *
+ * `fileIcons` maps "x,y" -> that position's file icon (see LevelDef.files).
+ * Only 'F' tiles look it up; without one they show a plain 'F'.
  */
 export function renderGrid(container: HTMLElement, state: LevelState, fileIcons?: Map<string, string>) {
   const { grid, player } = state;
@@ -29,16 +34,24 @@ export function renderGrid(container: HTMLElement, state: LevelState, fileIcons?
   container.style.setProperty('--cols', String(cols));
   container.style.setProperty('--rows', String(grid.length));
 
-  let html = '';
+  const cells: string[] = [];
   for (let y = 0; y < grid.length; y++) {
     for (let x = 0; x < grid[y].length; x++) {
       const isPlayer = x === player.x && y === player.y;
       const tile = grid[y][x];
       const icon = tile === 'F' ? fileIcons?.get(`${x},${y}`) : undefined;
-      html += cellHtml(tile, isPlayer, icon);
+      cells.push(cellHtml(tile, isPlayer, icon));
     }
   }
-  container.innerHTML = html;
+  const before = drawn.get(container);
+  drawn.set(container, cells);
+  if (before?.length !== cells.length) {
+    container.innerHTML = cells.join('');
+    return;
+  }
+  cells.forEach((html, i) => {
+    if (html !== before[i]) container.children[i].outerHTML = html;
+  });
 }
 
 /**

@@ -3,6 +3,7 @@ import { GameController, getInitialLevel } from './game/controller.ts';
 import { getProgress, resetProgress } from './game/storage.ts';
 import { followInputDevice, listenToKeypad } from './game/keypad.ts';
 import { titleScreenHtml } from './title.ts';
+import { ignoreStrayClicks } from './stray-clicks.ts';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 let controller: GameController | null = null;
@@ -22,12 +23,35 @@ function showTitle() {
   app.querySelector('#start-btn')?.addEventListener('click', () => {
     startGame(getInitialLevel());
   });
-  app.querySelector('#restart-btn')?.addEventListener('click', () => {
-    resetProgress();
-    startGame(0);
-  });
+  listenToStartOver();
   app.querySelectorAll<HTMLButtonElement>('.level-btn').forEach((btn) => {
     btn.addEventListener('click', () => startGame(Number(btn.dataset.level)));
+  });
+}
+
+/** Start Over asks first; nothing is erased without a second, separate answer. */
+function listenToStartOver() {
+  const start = app.querySelector<HTMLButtonElement>('#restart-btn');
+  if (!start) return;
+  const question = app.querySelector<HTMLElement>('#restart-ask')!;
+  const keep = app.querySelector<HTMLButtonElement>('#restart-keep')!;
+  const ask = (asking: boolean) => {
+    start.hidden = asking;
+    question.hidden = !asking;
+    (asking ? keep : start).focus();
+  };
+  start.addEventListener('click', () => ask(true));
+  keep.addEventListener('click', () => ask(false));
+  // The second click of a double click lands beside the answers: keep the focus.
+  question.addEventListener('mousedown', (e) => {
+    if (e.target === question) e.preventDefault();
+  });
+  question.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') ask(false);
+  });
+  app.querySelector('#restart-erase')!.addEventListener('click', () => {
+    resetProgress();
+    startGame(0);
   });
 }
 
@@ -45,5 +69,6 @@ function startGame(levelIndex: number) {
   controller.start(levelIndex);
 }
 
+ignoreStrayClicks();
 followInputDevice();
 showTitle();

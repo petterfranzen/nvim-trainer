@@ -48,7 +48,7 @@ Other scripts:
 npm run build          # production build to dist/
 npm run preview        # preview the production build
 npm run playtest       # headless Playwright run through all 19 levels
-npm run playtest:thumb # all 19 levels again, by tapping the on-screen keys, on five phone sizes
+npm run playtest:thumb # all 19 levels again, by tapping the on-screen keys, on five phone sizes; and nothing is pressed by accident
 npm run playtest:edge  # headless check of locked-command feedback, save/continue, the finder, and backtracking
 npm run invariants     # prove each level's rule: no earlier command can skip it, and the chasm/phase gates hold
 npm run pictures       # redraw the share picture and phone icon in public/
@@ -94,7 +94,14 @@ are letters, and `123` gives a count. `Esc` is always there. Hold `h` `j` `k` `l
 Typing on a real keyboard puts them away.
 
 Tiles never get smaller than 18 px. A board too big for the screen follows the
-player, and can be dragged to look around.
+player, and can be dragged to look around. A lit edge shows which way it goes
+on, and a hint too long for the screen says "more"; tap it to read on.
+
+The keys act when a finger lands, so the page can change before it lifts.
+`src/stray-clicks.ts` makes sure that whatever appears under the finger is not
+pressed.
+
+The glow is dropped on a device that can't keep up (`src/game/pace.ts`).
 
 ## Publishing
 
@@ -292,7 +299,7 @@ public/                 - icons and share picture
 src/
   main.ts              - app shell, wiring
   title.ts             - title screen markup
-  game/glow.ts         - the afterglow behind a motion and on a finished level
+  stray-clicks.ts      - a tap never presses what appears under it
   style.css            - all styling (dark, monospace, terminal-ish)
   game/
     types.ts           - tile vocabulary, level/command/ability types
@@ -305,6 +312,9 @@ src/
     escape.ts            - escapeHtml, used for everything put into innerHTML
     storage.ts           - localStorage progress persistence
     keypad.ts           - the on-screen keys for touch screens
+    glow.ts             - the afterglow behind a motion and on a finished level
+    pace.ts             - notices a device that cannot keep up with the glow
+    overflow.ts         - notes which way a hint or board goes on out of sight
     controller.ts        - glues engine+input+render+storage into a playable level, plus the finder overlay
 scripts/
   playtest.mjs          - headless end-to-end playtest of all 19 levels

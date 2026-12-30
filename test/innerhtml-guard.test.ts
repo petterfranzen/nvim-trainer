@@ -17,6 +17,7 @@ function el() {
     textContent: '',
     classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
     contains: () => false,
+    addEventListener() {},
     scrollTo() {},
     style: { setProperty() {} },
     dataset: {} as Record<string, string>,
@@ -41,6 +42,7 @@ function stubDom() {
       disconnect() {}
     },
   );
+  vi.stubGlobal('requestAnimationFrame', () => 0);
   registry.clear();
   const root = el();
   const store = new Map<string, string>();

@@ -96,6 +96,25 @@ async function main() {
   const progressText = await page.locator('.title-progress').textContent();
   assert(progressText.includes('19/19'), `localStorage progress shows 19/19 complete (got "${progressText}")`);
 
+  console.log('== Start Over asks first (keyboard and mouse) ==');
+  const saved = () => page.evaluate(() => localStorage.getItem('nvim-trainer:progress'));
+  const before = await saved();
+  await page.focus('#restart-btn');
+  for (let i = 0; i < 5; i++) await page.keyboard.down('Enter'); // held down, so it repeats
+  await page.keyboard.up('Enter');
+  assert((await saved()) === before && (await page.locator('.title-screen').isVisible()), 'holding Enter on Start Over erases nothing');
+  await page.reload();
+  await page.dblclick('#restart-btn');
+  assert((await saved()) === before && (await page.locator('#restart-ask').isVisible()), 'a double click on Start Over only asks');
+  await page.keyboard.press('Escape');
+  assert(await page.locator('#restart-btn').isVisible(), 'Escape takes the question away');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  assert((await saved()) !== before && (await page.locator('.grid[data-level="1"]').isVisible()), 'the second answer starts over');
+  await page.evaluate((progress) => localStorage.setItem('nvim-trainer:progress', progress), before);
+  await page.reload();
+
   console.log('== Phone layout (390x844) ==');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(100);
@@ -106,7 +125,7 @@ async function main() {
   const titleScrollW = await page.evaluate(() => document.documentElement.scrollWidth);
   assert(await noSidewaysScroll(), `title screen does not scroll sideways (scrollWidth ${titleScrollW} <= 390)`);
 
-  const btnHeights = await page.$$eval('.title-screen button', (btns) =>
+  const btnHeights = await page.$$eval('.title-screen button:visible', (btns) =>
     btns.map((b) => Math.round(b.getBoundingClientRect().height)));
   assert(
     btnHeights.length > 0 && btnHeights.every((h) => h >= 44),

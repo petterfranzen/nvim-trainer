@@ -7,6 +7,8 @@ import { commandInfo, ALL_COMMANDS, ABILITY_NAMES, ABILITY_SHORT_NAMES } from '.
 import { getProgress, markCompleted } from './storage.ts';
 import { fuzzyMatch } from './fuzzy.ts';
 import { Glow } from './glow.ts';
+import { noteOverflow } from './overflow.ts';
+import { Pace } from './pace.ts';
 import { focusFirstKey, keypadHtml, type KeypadState } from './keypad.ts';
 import type { Point, AbilityId, CommandId } from './types.ts';
 
@@ -66,14 +68,21 @@ export class GameController {
   private message: HTMLElement;
   private status: HTMLElement;
   private board: HTMLElement;
+  private frame: HTMLElement;
   private stage: HTMLElement;
+  private shade: HTMLElement;
   private glow: Glow;
+  private pace = new Pace();
   private overlay: HTMLElement;
   private finder: HTMLElement;
   private keypad: HTMLElement;
   private keypadShown = '';
   private keypadNote: HTMLElement;
-  private resized = new ResizeObserver(() => this.followPlayer('instant'));
+  private resized = new ResizeObserver(() => {
+    this.measureRoom();
+    this.followPlayer('instant');
+    this.noteOverflows();
+  });
   private keyHandler = (e: KeyboardEvent) => this.onKeyDown(e);
 
   // <space>ff's live search state - see enterSearchMode/renderFinder.
@@ -91,8 +100,10 @@ export class GameController {
     this.root = root;
     this.root.innerHTML = `
       <div id="hud"></div>
-      <div class="board">
-        <div class="stage"><div id="grid" class="grid"></div><div class="shade"></div><div id="glow" class="glow" aria-hidden="true"></div></div>
+      <div class="frame">
+        <div class="board">
+          <div class="stage"><div id="grid" class="grid"></div><div class="shade"></div><div id="glow" class="glow" aria-hidden="true"></div></div>
+        </div>
       </div>
       <div class="bottom">
         <div id="message" class="message" role="status" aria-live="polite"></div>
@@ -111,6 +122,8 @@ export class GameController {
     this.message = this.root.querySelector('#message')!;
     this.status = this.root.querySelector('#status')!;
     this.board = this.root.querySelector('.board')!;
+    this.frame = this.root.querySelector('.frame')!;
+    this.shade = this.root.querySelector('.shade')!;
     this.stage = this.root.querySelector('.stage')!;
     this.glow = new Glow(this.root.querySelector('#glow')!);
     this.overlay = this.root.querySelector('#overlay')!;
@@ -118,6 +131,14 @@ export class GameController {
     this.keypad = this.root.querySelector('#keypad')!;
     this.keypadNote = this.root.querySelector('#keypad-note')!;
     this.resized.observe(this.board);
+    this.resized.observe(this.hud);
+    // Scrolling does not bubble, so listen on the way down.
+    this.root.addEventListener('scroll', () => this.noteOverflows(), { capture: true, passive: true });
+    // Tapping a hint that says it goes on shows the next lines.
+    this.hud.addEventListener('click', (e) => {
+      const hint = (e.target as HTMLElement).closest('.hint');
+      hint?.scrollBy({ top: hint.clientHeight * 0.7, behavior: 'smooth' });
+    });
     document.addEventListener('keydown', this.keyHandler);
   }
 
@@ -141,7 +162,9 @@ export class GameController {
     this.setMessage('');
     this.renderLevelInfo();
     this.renderAll();
+    this.measureRoom();
     this.followPlayer('instant');
+    this.noteOverflows();
   }
 
   /**
@@ -410,6 +433,7 @@ export class GameController {
     this.renderStatus();
     this.renderKeypad();
     this.followPlayer('auto');
+    this.pace.measure(() => this.root.classList.add('calm'));
   }
 
   /** On a board too big for the screen, keeps the player in the middle. */
@@ -424,14 +448,28 @@ export class GameController {
     });
   }
 
+  /** Tells style.css how much room the board has, to size the tiles by. */
+  private measureRoom() {
+    const { clientWidth, clientHeight } = this.board;
+    this.stage.style.setProperty('--room-x', `${clientWidth}px`);
+    this.stage.style.setProperty('--room-y', `${clientHeight}px`);
+  }
+
+  /** Shows which way a hint or a board goes on outside what is in sight. */
+  private noteOverflows() {
+    noteOverflow(this.frame, this.board);
+    const hint = this.hud.querySelector<HTMLElement>('.hint');
+    if (hint) noteOverflow(this.hud, hint);
+  }
+
   /** Tells style.css where the light falls: around the player and the goal. */
   private renderLight() {
     const { grid, player } = this.engine.state;
     const goalRow = grid.findIndex((row) => row.includes('>'));
     const goal = goalRow < 0 ? player : { x: grid[goalRow].indexOf('>'), y: goalRow };
     const place = (name: string, at: Point) => {
-      this.stage.style.setProperty(`--${name}-x`, `${((at.x + 0.5) / grid[0].length) * 100}%`);
-      this.stage.style.setProperty(`--${name}-y`, `${((at.y + 0.5) / grid.length) * 100}%`);
+      this.shade.style.setProperty(`--${name}-x`, `${((at.x + 0.5) / grid[0].length) * 100}%`);
+      this.shade.style.setProperty(`--${name}-y`, `${((at.y + 0.5) / grid.length) * 100}%`);
     };
     place('player', player);
     place('goal', goal);

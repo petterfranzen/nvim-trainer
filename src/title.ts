@@ -83,7 +83,16 @@ export function titleScreenHtml(progress: TitleProgress): string {
           ? `Progress: ${progress.completed.length}/${LEVELS.length} levels complete`
           : `${LEVELS.length} levels, from <kbd>h</kbd> <kbd>j</kbd> <kbd>k</kbd> <kbd>l</kbd> to <kbd>&lt;space&gt;ff</kbd>.`
       }</p>
-      ${hasProgress ? '<button class="btn secondary" id="restart-btn">Start Over</button>' : ''}
+      ${
+        hasProgress
+          ? `<button class="btn secondary" id="restart-btn">Start Over</button>
+      <div class="restart-ask" id="restart-ask" role="group" aria-labelledby="restart-text" hidden>
+        <p id="restart-text">Erase your progress and start from level 1?</p>
+        <button class="btn" id="restart-keep">Keep my progress</button>
+        <button class="btn secondary" id="restart-erase">Erase it</button>
+      </div>`
+          : ''
+      }
     </div>
   `;
 }

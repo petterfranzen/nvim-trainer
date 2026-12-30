@@ -16,6 +16,15 @@ const SIZES = [
   { width: 375, height: 553 },
   { width: 667, height: 331 },
 ];
+/** More sizes for the checks that nothing is pressed by accident. */
+const MORE_SIZES = [
+  { width: 320, height: 568 },
+  { width: 412, height: 915 },
+  { width: 430, height: 932 },
+  { width: 568, height: 320 },
+  { width: 932, height: 430 },
+];
+const PROGRESS_KEY = 'nvim-trainer:progress';
 
 function assert(cond, msg) {
   if (!cond) throw new Error('ASSERTION FAILED: ' + msg);
@@ -125,10 +134,20 @@ async function playthrough(browser, size) {
   }
   assert((await page.locator('.title-progress').textContent()).includes('19/19'), 'all 19 levels are saved as done');
 
-  for (const level of [10, 17, 18]) {
+  for (const level of [9, 10, 17, 18]) {
     await page.tap(`.level-btn[data-level="${level - 1}"]`);
     await page.waitForSelector(`.grid[data-level="${level}"]`);
-    const problems = await settledLayout(page);
+    let problems = await settledLayout(page);
+    // What does not fit has to say so.
+    const silent = await page.evaluate(() => {
+      const goesOn = (frame, scroller) => {
+        const { scrollTop, scrollHeight, clientHeight } = document.querySelector(scroller);
+        const hidden = scrollTop + clientHeight < scrollHeight - 2;
+        return hidden === document.querySelector(frame).dataset.more.split(' ').includes('down');
+      };
+      return goesOn('#hud', '.hint') && goesOn('.frame', '.board') ? '' : 'a hint or board goes on and does not say so';
+    });
+    problems ||= silent;
     await picture(`replay-${level}`);
     assert(!problems, `level ${level} replayed with every key fits${problems ? `: ${problems}` : ''}`);
     await page.tap('#levels-btn');
@@ -174,9 +193,85 @@ async function playthrough(browser, size) {
   await context.close();
 }
 
+/**
+ * A key acts when the finger lands, so the start page can appear under a
+ * finger that has yet to lift. Whatever is there must not be pressed, wherever
+ * on Enter the finger was, and nothing erases progress in one go.
+ */
+async function strayTaps(browser, size) {
+  const name = `${size.width}x${size.height}`;
+  const context = await browser.newContext({ viewport: size, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+  const page = await context.newPage();
+  const saved = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)).completed.length, PROGRESS_KEY);
+  const onStartPage = () => page.locator('.title-screen').isVisible();
+  const focusedId = () => page.evaluate(() => document.activeElement.id);
+  await page.goto(BASE_URL);
+  await page.evaluate((key) => localStorage.setItem(key, JSON.stringify({ highestUnlocked: 18, completed: [...Array(19).keys()] })), PROGRESS_KEY);
+  await page.reload();
+
+  const wrong = [];
+  for (const across of [0.02, 0.25, 0.6, 0.98]) {
+    for (const down of [0.05, 0.5]) {
+      await page.tap('.level-btn[data-level="18"]');
+      await page.evaluate((keys) => {
+        for (const key of keys) document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+      }, levelSequences[18].keys);
+      const enter = page.locator('.pad-key[data-keys="Enter"]');
+      await enter.click({ trial: true }); // it waits a moment before it can be pressed
+      const box = await enter.boundingBox();
+      await page.touchscreen.tap(box.x + box.width * across, box.y + box.height * down);
+      await page.waitForTimeout(60);
+      const asked = (await onStartPage()) && (await page.locator('#restart-ask').isVisible());
+      if (!(await onStartPage()) || asked || (await saved()) !== 19) wrong.push(`${across},${down}`);
+      if (!(await onStartPage())) await page.reload();
+    }
+  }
+  assert(!wrong.length, `${name}: the last Enter presses nothing on the start page ${wrong.join(' ')}`);
+
+  // Start Over: a double tap, then each answer.
+  await page.locator('#restart-btn').scrollIntoViewIfNeeded();
+  const box = await page.locator('#restart-btn').boundingBox();
+  for (const across of [0.1, 0.5, 0.9]) {
+    const spot = [box.x + box.width * across, box.y + box.height / 2];
+    for (let i = 0; i < 3; i++) await page.touchscreen.tap(...spot);
+    await page.waitForTimeout(50);
+    assert((await onStartPage()) && (await saved()) === 19, `${name}: tapping Start Over three times quickly erases nothing`);
+    if (await page.locator('#restart-ask').isVisible()) await page.locator('#restart-keep').tap();
+  }
+  await page.tap('#restart-btn');
+  assert((await focusedId()) === 'restart-keep', `${name}: Start Over asks, with the safe answer in focus`);
+  const tooSmall = await page.$$eval('#restart-ask button', (all) => all.some((b) => b.offsetHeight < 44 || b.getBoundingClientRect().right > innerWidth));
+  assert(!tooSmall, `${name}: both answers fit`);
+  if (PICTURES) await page.waitForTimeout(700).then(() => page.screenshot({ path: `${PICTURES}/${name}-start-over.png` }));
+  await page.tap('#restart-keep');
+  assert((await saved()) === 19 && (await focusedId()) === 'restart-btn', `${name}: "Keep my progress" keeps it`);
+  await page.tap('#restart-btn');
+  await page.tap('#restart-erase');
+  assert((await saved()) === 0 && (await page.locator('.grid[data-level="1"]').isVisible()), `${name}: "Erase it" starts over from level 1`);
+  await context.close();
+}
+
+/** On a laptop with a touch screen, the first touch changes the page: it still has to count. */
+async function touchLaptop(browser) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, hasTouch: true });
+  for (const at of [0.1, 0.5, 0.9]) {
+    const page = await context.newPage();
+    await page.goto(BASE_URL);
+    const box = await page.locator('#start-btn').boundingBox();
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height * at);
+    await page.waitForTimeout(100);
+    assert(await page.locator('.grid').isVisible(), `touch laptop: the first tap on Start counts (${at * 100}% down)`);
+    await page.close();
+  }
+  await context.close();
+}
+
 const browser = await chromium.launch();
 try {
   for (const size of SIZES) await playthrough(browser, size);
+  console.log('== nothing pressed by accident ==');
+  for (const size of [...SIZES, ...MORE_SIZES]) await strayTaps(browser, size);
+  await touchLaptop(browser);
   console.log('\nALL THUMB CHECKS PASSED');
 } catch (err) {
   console.error(err);
