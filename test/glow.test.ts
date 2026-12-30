@@ -45,6 +45,14 @@ describe('Glow', () => {
     expect(lit('trail')).toBe(0);
   });
 
+  it('leaves a ghost where a motion began, but never under the player', () => {
+    glow.ghost({ x: 1, y: 0 });
+    glow.trail({ x: 2, y: 0 }, { x: 3, y: 0 });
+    expect(lit('ghost')).toBe(1);
+    glow.trail({ x: 3, y: 0 }, { x: 1, y: 0 });
+    expect(lit('ghost')).toBe(0);
+  });
+
   it('floods the whole board, starting at the goal', () => {
     glow.flood({ x: 9, y: 4 });
     expect(lit('flood')).toBe(50);

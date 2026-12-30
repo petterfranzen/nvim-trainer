@@ -10,6 +10,7 @@
   --danger: #ff7a6b;
   --wall: #0e2216;
   --wall-mark: #2c6040;
+  --hot: #effff4;
   --pit: #d08a3c;
   --door: #7cc4ff;
   --file: #c9a6ff;
@@ -97,8 +98,8 @@ body {
 }
 
 .title-run b {
-  background: var(--accent);
-  color: var(--bg);
+  background: #1c8a49;
+  color: var(--hot);
   box-shadow: 0 0 0.9em rgba(108, 255, 154, 0.6);
   animation: title-run 0.18s 0.9s ease-in both;
 }
@@ -374,8 +375,41 @@ body {
   place-items: center;
 }
 
+/* The light glides along when the player moves. */
+@property --player-x {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 50%;
+}
+
+@property --player-y {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 50%;
+}
+
 .stage {
   position: relative;
+  isolation: isolate;
+  transition:
+    --player-x 0.14s ease-out,
+    --player-y 0.14s ease-out;
+}
+
+/* Walls and floor are drawn fully lit, and this shade darkens them away from
+   the player and the goal. Every tile that does something lies above it, so
+   the light never hides a rule. */
+.shade {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+  background:
+    radial-gradient(circle at var(--player-x) var(--player-y), #fff, #aaa 14%, #666 38%, #000 100%),
+    radial-gradient(circle at var(--goal-x) var(--goal-y), #ddd, #000 30%),
+    #5c5c5c;
+  background-blend-mode: lighten;
 }
 
 .grid {
@@ -403,21 +437,37 @@ body {
   font-weight: 700;
 }
 
+/* A wall is its own character, standing up from the floor: the front of each
+   stroke is drawn below it, inside the tile. */
 .cell.wall {
-  background: var(--wall);
-  color: var(--wall-mark);
-  font-weight: 400;
+  --front: #17713f;
+  --deep: #0b3a20;
+  background: #06140b;
+  color: #46dc82;
+  font-size: calc(var(--cell) * 0.78);
+  padding-bottom: 0.14em;
+  text-shadow:
+    0 0.05em var(--front),
+    0 0.1em var(--front),
+    0 0.15em var(--deep),
+    0 0.2em var(--deep);
 }
 
-/* A faint dot on every open tile, to count by. */
+/* A dot on every open tile, to count by. */
 .cell.floor:not(.player) {
-  background: radial-gradient(circle, var(--wall-mark) 1px, transparent 1.6px);
+  background: radial-gradient(circle, #3fd57c 1px, transparent 1.8px) #0f4d28;
+}
+
+.cell:not(.wall, .floor) {
+  position: relative;
+  z-index: 2;
 }
 
 .cell.goal {
-  color: var(--accent);
+  background: #0f4a27;
+  color: var(--hot);
   box-shadow: inset 0 0 0 1px var(--accent);
-  text-shadow: 0 0 0.5em var(--accent);
+  text-shadow: 0 0 0.2em var(--accent), 0 0 0.6em var(--accent);
 }
 
 /* A find marker (x): a plain walkable tile, lit up so a find has something
@@ -479,15 +529,17 @@ body {
   animation: blink 1.4s step-end infinite;
 }
 
-/* The player is Vim's own block cursor. */
+/* The brightest thing on the board, whatever tile it stands on. */
 .cell.player {
   position: relative;
+  z-index: 3;
   overflow: visible;
-  background: var(--accent);
-  color: var(--bg);
-  text-shadow: none;
+  background: #1c8a49;
+  color: var(--hot);
+  font-size: calc(var(--cell) * 0.82);
+  text-shadow: 0 0 0.12em var(--accent), 0 0 0.4em var(--accent);
   animation: none;
-  box-shadow: 0 0 calc(var(--cell) * 0.7) rgba(108, 255, 154, 0.55);
+  box-shadow: 0 0 calc(var(--cell) * 0.9) rgba(108, 255, 154, 0.6);
 }
 
 /* ---------- Afterglow (see glow.ts for how long each kind lives) ---------- */
@@ -495,6 +547,7 @@ body {
 .glow {
   position: absolute;
   inset: 0;
+  z-index: 4;
   pointer-events: none;
 }
 
@@ -506,6 +559,24 @@ body {
 .glow .trail {
   background: var(--accent);
   animation: trail 0.7s ease-out;
+}
+
+.glow .ghost {
+  container-type: size;
+  animation: ghost 2.4s ease-out;
+}
+
+.glow .ghost::before {
+  content: '@';
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+  font-size: 66cqh;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1;
 }
 
 .glow .bump {
@@ -532,6 +603,12 @@ body {
 @keyframes trail {
   from {
     opacity: 0.6;
+  }
+}
+
+@keyframes ghost {
+  from {
+    opacity: 0.55;
   }
 }
 
@@ -890,6 +967,10 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .glow {
     display: none;
+  }
+
+  .stage {
+    transition: none;
   }
 
   .cell.secret,

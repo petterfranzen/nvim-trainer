@@ -65,6 +65,7 @@ export class GameController {
   private hud: HTMLElement;
   private message: HTMLElement;
   private status: HTMLElement;
+  private stage: HTMLElement;
   private glow: Glow;
   private overlay: HTMLElement;
   private finder: HTMLElement;
@@ -88,7 +89,7 @@ export class GameController {
     this.root.innerHTML = `
       <div id="hud"></div>
       <div class="board">
-        <div class="stage"><div id="grid" class="grid"></div><div id="glow" class="glow" aria-hidden="true"></div></div>
+        <div class="stage"><div id="grid" class="grid"></div><div class="shade"></div><div id="glow" class="glow" aria-hidden="true"></div></div>
       </div>
       <div class="bottom">
         <div id="message" class="message" role="status" aria-live="polite"></div>
@@ -105,6 +106,7 @@ export class GameController {
     this.grid = this.root.querySelector('#grid')!;
     this.message = this.root.querySelector('#message')!;
     this.status = this.root.querySelector('#status')!;
+    this.stage = this.root.querySelector('.stage')!;
     this.glow = new Glow(this.root.querySelector('#glow')!);
     this.overlay = this.root.querySelector('#overlay')!;
     this.finder = this.root.querySelector('#finder')!;
@@ -227,8 +229,11 @@ export class GameController {
       this.glow.mark('zap', to);
       return;
     }
-    if (from.x !== to.x || from.y !== to.y) this.glow.trail(from, to);
-    else if (kind === 'blocked' || kind === 'noop') this.glow.mark('bump', to);
+    if (from.x !== to.x || from.y !== to.y) {
+      this.glow.trail(from, to);
+      // Only on bare floor: a ghost must not cover a tile that means something.
+      if ('.@'.includes(this.engine.state.grid[from.y][from.x])) this.glow.ghost(from);
+    } else if (kind === 'blocked' || kind === 'noop') this.glow.mark('bump', to);
     if (kind !== 'moved' && kind !== 'blocked' && kind !== 'noop' && kind !== 'won') this.glow.mark('ring', to);
   }
 
@@ -390,8 +395,22 @@ export class GameController {
 
   private renderAll() {
     renderGrid(this.grid, this.engine.state, this.fileIcons);
+    this.renderLight();
     this.renderStatus();
     this.renderKeypad();
+  }
+
+  /** Tells style.css where the light falls: around the player and the goal. */
+  private renderLight() {
+    const { grid, player } = this.engine.state;
+    const goalRow = grid.findIndex((row) => row.includes('G'));
+    const goal = goalRow < 0 ? player : { x: grid[goalRow].indexOf('G'), y: goalRow };
+    const place = (name: string, at: Point) => {
+      this.stage.style.setProperty(`--${name}-x`, `${((at.x + 0.5) / grid[0].length) * 100}%`);
+      this.stage.style.setProperty(`--${name}-y`, `${((at.y + 0.5) / grid.length) * 100}%`);
+    };
+    place('player', player);
+    place('goal', goal);
   }
 
   /** The on-screen keys follow what the next key can be; see keypad.ts. */

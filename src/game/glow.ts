@@ -9,10 +9,10 @@ import type { Point } from './types.ts';
  * rules. Each lit tile remembers when it was born, and a redraw starts its CSS
  * animation that far in, so quick typing never cuts an older trail short.
  */
-type GlowKind = 'trail' | 'bump' | 'ring' | 'zap' | 'flood';
+type GlowKind = 'trail' | 'ghost' | 'bump' | 'ring' | 'zap' | 'flood';
 
 /** How long each kind lasts; the matching animations are in style.css. */
-const LIFE: Record<GlowKind, number> = { trail: 700, bump: 160, ring: 500, zap: 600, flood: 700 };
+const LIFE: Record<GlowKind, number> = { trail: 700, ghost: 2400, bump: 160, ring: 500, zap: 600, flood: 700 };
 
 interface Lit extends Point {
   kind: GlowKind;
@@ -49,7 +49,15 @@ export class Glow {
   trail(from: Point, to: Point) {
     const tiles = tilesBetween(from, to);
     const now = performance.now();
+    // Never a ghost under the player.
+    this.lit = this.lit.filter(({ kind, x, y }) => kind !== 'ghost' || x !== to.x || y !== to.y);
     this.lit.push(...tiles.map((tile, i) => ({ ...tile, kind: 'trail' as const, born: now - Math.min((tiles.length - i) * 18, 350) })));
+    this.render();
+  }
+
+  /** A faint @ where a motion began, so the way here can be read for a while. */
+  ghost(at: Point) {
+    this.lit.push({ ...at, kind: 'ghost', born: performance.now() });
     this.render();
   }
 
