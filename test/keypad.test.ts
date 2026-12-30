@@ -16,7 +16,10 @@ function sent(state: KeypadState): string[][] {
 describe('the keys on the screen', () => {
   it('has one key for every command, and each one types that command', () => {
     const buttons = sent({ mode: 'commands', unlocked: ALL, fresh: [] });
+    // A count is not a key of its own: it is any digit before a motion.
+    for (const digit of '123456789') expect(buttons).toContainEqual([digit]);
     for (const id of ALL) {
+      if (id === 'count') continue;
       const typed = buttons.some((keys) => {
         const input = new InputBuffer();
         // A find is finished by the character picked on the next set of keys.
