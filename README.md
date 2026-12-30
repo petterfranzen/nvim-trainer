@@ -288,6 +288,7 @@ public/                 - icons and share picture
 src/
   main.ts              - app shell, wiring
   title.ts             - title screen markup
+  game/glow.ts         - the afterglow behind a motion and on a finished level
   style.css            - all styling (dark, monospace, terminal-ish)
   game/
     types.ts           - tile vocabulary, level/command/ability types

@@ -35,12 +35,12 @@ function startGame(levelIndex: number) {
   app.innerHTML = `
     <div class="game-screen">
       <div id="game-root"></div>
-      <footer class="hint-footer">Esc cancels a half-typed command, just like in Vim.</footer>
     </div>
   `;
   const gameRoot = app.querySelector<HTMLDivElement>('#game-root')!;
   controller = new GameController(gameRoot);
   controller.onGameComplete = () => showTitle();
+  gameRoot.querySelector('#levels-btn')!.addEventListener('click', () => showTitle());
   listenToKeypad(gameRoot.querySelector<HTMLElement>('#keypad')!);
   controller.start(levelIndex);
 }

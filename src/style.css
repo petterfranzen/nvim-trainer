@@ -1,18 +1,22 @@
+/* A phosphor screen: one green, from barely lit to glowing. Other colours are
+   kept for the tiles that do something to you. */
 :root {
-  --bg: #0d0f12;
-  --bg-panel: #14171c;
-  --fg: #d6dee3;
-  --dim: #7a8590;
-  --accent: #6ee7b7;
-  --accent2: #f5d90a;
-  --danger: #ff6b6b;
-  --wall: #3a3f46;
-  --pit: #b45309;
-  --door: #5aa9e6;
-  --file: #b28dff;
-  --chasm: #5a4a7a;
-  --secret: #ff6ec7;
-  --border: #2a2f36;
+  --bg: #050a07;
+  --bg-panel: #0a150e;
+  --fg: #c9ead3;
+  --dim: #7fa98c;
+  --accent: #6cff9a;
+  --accent2: #ffd866;
+  --danger: #ff7a6b;
+  --wall: #0e2216;
+  --wall-mark: #2c6040;
+  --pit: #d08a3c;
+  --door: #7cc4ff;
+  --file: #c9a6ff;
+  --chasm: #7a68a6;
+  --secret: #ff8ed0;
+  --border: #1c3a28;
+  color-scheme: dark;
   font-family: 'Cascadia Code', 'Fira Code', 'JetBrains Mono', ui-monospace, 'Courier New', monospace;
 }
 
@@ -26,287 +30,428 @@ body {
   padding: 0;
   background: var(--bg);
   color: var(--fg);
-  min-height: 100vh;
 }
 
-#app {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-height: 100vh;
-  padding: 2rem 1rem 3rem;
+:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 3px;
 }
 
 /* ---------- Title screen ---------- */
 
 .title-screen {
+  --pixel: min(1.3rem, calc((100vw - 40px) / 29), 2.8dvh);
+  min-height: 100dvh;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 2rem 20px;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 1.25rem;
-  text-align: center;
-  max-width: 640px;
-  margin-top: 3rem;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 1.1rem;
 }
 
-.title-screen h1 {
-  font-size: 3rem;
-  letter-spacing: 0.15em;
+.title-screen h1,
+.title-screen p {
   margin: 0;
+}
+
+/* 29 characters wide, each in a square cell like the tiles of a level. */
+.title-art {
+  margin: 0;
+  font: 700 var(--pixel) / var(--pixel) 'Courier New', monospace;
+  letter-spacing: calc(var(--pixel) - 1ch);
   color: var(--accent);
-  text-shadow: 0 0 12px rgba(110, 231, 183, 0.35);
+  filter: drop-shadow(0 0 0.6rem rgba(108, 255, 154, 0.35));
 }
 
-.title-screen .subtitle {
+/* Solid wall, lit from behind. */
+.title-art b {
+  display: inline-block;
+  height: var(--pixel);
+  background: #1f6b3d;
+}
+
+/* One $ across the floor under the title: the whole game in half a second. */
+.title-run {
+  position: relative;
+  width: calc(var(--pixel) * 29);
+  height: calc(var(--pixel) * 1.4);
+  font: 700 var(--pixel) / calc(var(--pixel) * 1.4) 'Courier New', monospace;
+  text-align: center;
+  background: radial-gradient(circle, var(--wall-mark) 1px, transparent 1.5px) 0 0 / var(--pixel) 100%;
+}
+
+.title-run > * {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--pixel) * 1.4);
+  font-style: normal;
+}
+
+.title-run em {
+  inset: 0 0 0 auto;
+  color: var(--accent);
+}
+
+.title-run b {
+  background: var(--accent);
+  color: var(--bg);
+  box-shadow: 0 0 0.9em rgba(108, 255, 154, 0.6);
+  animation: title-run 0.18s 0.9s ease-in both;
+}
+
+.title-run i {
+  width: 100%;
+  background: linear-gradient(90deg, transparent, var(--accent));
+  opacity: 0;
+  animation: title-trail 1.1s 1.05s ease-out;
+}
+
+@keyframes title-run {
+  to {
+    left: calc(100% - var(--pixel) * 2.8);
+  }
+}
+
+@keyframes title-trail {
+  from {
+    opacity: 0.6;
+  }
+}
+
+.subtitle {
+  max-width: 34ch;
+  font-size: 1.1rem;
+  line-height: 1.45;
+}
+
+.title-progress,
+.touch-note {
   color: var(--dim);
-  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
 }
 
-.title-screen .ascii-art {
-  color: var(--accent2);
-  font-size: min(0.8rem, 3vw); /* one line, so it shrinks to fit a phone */
-  line-height: 1.2;
-  white-space: pre;
+.touch-note {
+  max-width: 40ch;
+}
+
+.title-progress kbd {
+  color: var(--accent);
+  font: inherit;
 }
 
 .btn {
+  min-height: 44px;
   font-family: inherit;
   font-size: 1rem;
-  background: var(--accent);
-  color: #08110d;
-  border: none;
-  padding: 0.7rem 1.6rem;
-  border-radius: 4px;
-  cursor: pointer;
   font-weight: 700;
-  letter-spacing: 0.03em;
+  background: var(--accent);
+  color: var(--bg);
+  border: 1px solid var(--accent);
+  padding: 0.6rem 1.4rem;
+  border-radius: 2px;
+  cursor: pointer;
 }
 
 .btn:hover {
-  filter: brightness(1.1);
+  box-shadow: 0 0 18px rgba(108, 255, 154, 0.45);
 }
 
 .btn.secondary {
   background: transparent;
-  color: var(--fg);
-  border: 1px solid var(--border);
+  color: var(--dim);
+  border-color: var(--border);
+  font-weight: 400;
 }
 
 .level-select {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 0.5rem;
-  width: min(640px, 90vw);
-  margin: 0 auto 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 6px;
+  width: min(48rem, calc(100vw - 40px));
 }
 
 .level-btn {
   font-size: 0.85rem;
-  padding: 0.5rem 0.8rem;
+  padding: 0.4rem 0.8rem;
   text-align: left;
-  background: var(--bg-panel);
-  color: var(--fg);
-  border: 1px solid var(--border);
-}
-
-.level-btn:hover {
-  border-color: var(--accent);
-  filter: none;
 }
 
 .level-btn.done {
+  background: var(--bg-panel);
   color: var(--accent);
+  border-color: var(--border);
+  font-weight: 400;
+}
+
+.level-btn.done:hover {
   border-color: var(--accent);
 }
 
-.title-progress {
-  color: var(--dim);
-  font-size: 0.9rem;
-}
+/* ---------- Game screen ----------
+   A level fills the window exactly. Hint on top, then the board as large as
+   the space allows, then the status line (and on touch screens the keys). */
 
-.command-preview {
-  border-top: 1px solid var(--border);
-  padding-top: 1rem;
-  margin-top: 0.5rem;
-  font-size: 0.85rem;
-  color: var(--dim);
-  text-align: left;
-}
-
-.command-preview kbd {
-  color: var(--accent);
-}
-
-/* ---------- Game screen ---------- */
-
-.game-screen {
-  width: 100%;
-  max-width: 720px;
+#game-root {
+  height: 100dvh;
+  padding: 12px;
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
-}
-
-#hud {
-  background: var(--bg-panel);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 0.7rem 1rem;
-}
-
-.hud-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  font-size: 0.95rem;
+  gap: 10px;
 }
 
 .level-name {
+  margin: 0;
+  font-size: 1.05rem;
   color: var(--accent);
-  font-weight: 700;
 }
 
-.hud-right {
-  display: flex;
-  gap: 0.8rem;
-  align-items: center;
+.level-name span {
   color: var(--dim);
-  font-size: 0.85rem;
-}
-
-.badge {
-  background: var(--accent2);
-  color: #201d02;
-  padding: 0.1rem 0.5rem;
-  border-radius: 3px;
-  font-size: 0.75rem;
-  font-weight: 700;
-}
-
-.badge-ability {
-  background: var(--file);
-  color: #1c1230;
-}
-
-.buffer {
-  color: var(--accent2);
-  min-width: 2ch;
+  font-weight: 400;
 }
 
 .hint {
-  color: var(--dim);
-  font-size: 0.85rem;
   margin-top: 0.4rem;
-  border-left: 2px solid var(--accent);
-  padding-left: 0.6rem;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  max-width: 80ch;
 }
 
 .legend {
   margin-top: 0.6rem;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem 1rem;
+  gap: 0.4rem;
 }
 
 .legend-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
   font-size: 0.78rem;
   color: var(--dim);
 }
 
 .legend-item kbd {
-  background: #1e2329;
+  font: inherit;
+  color: var(--dim);
   border: 1px solid var(--border);
-  border-radius: 3px;
-  padding: 0.1rem 0.4rem;
+  border-radius: 2px;
+  padding: 0.05rem 0.4rem;
+}
+
+.legend-item.fresh,
+.legend-item.fresh kbd {
   color: var(--accent);
+}
+
+.legend-item.fresh kbd {
+  border-color: var(--accent);
+}
+
+.legend-desc {
+  display: none;
+}
+
+.legend-note {
+  margin: 0.8rem 0 0;
+  color: var(--dim);
+  font-size: 0.75rem;
+}
+
+.message {
+  min-height: 1.5em;
+  color: var(--accent2);
+  font-size: 0.9rem;
+}
+
+.statusline {
+  display: flex;
+  background: var(--wall);
+  font-size: 0.8rem;
+  line-height: 28px;
+  white-space: nowrap;
+}
+
+.status {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--dim);
+}
+
+.mode {
+  background: var(--accent);
+  color: var(--bg);
+  font-weight: 700;
+  padding: 0 0.7em;
+}
+
+.badge {
+  color: var(--accent2);
+}
+
+.badge-ability {
+  color: var(--file);
+}
+
+.buffer {
+  margin-left: auto;
+  padding: 0 0.7em;
+  color: var(--accent2);
   font-weight: 700;
 }
 
-/* ---------- Grid ---------- */
+.levels-btn {
+  font: inherit;
+  color: var(--accent);
+  background: transparent;
+  border: 0;
+  border-left: 1px solid var(--bg);
+  padding: 0 0.9em;
+  cursor: pointer;
+}
+
+.levels-btn:hover {
+  background: var(--border);
+}
+
+/* A wide window has room for the hint and every command beside the board. */
+@media (min-width: 960px) {
+  html:not(.touch) #game-root {
+    display: grid;
+    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) 25rem;
+    column-gap: 24px;
+  }
+
+  html:not(.touch) .board {
+    grid-area: 1 / 1;
+  }
+
+  html:not(.touch) #hud {
+    grid-area: 1 / 2;
+    overflow-y: auto;
+  }
+
+  html:not(.touch) .bottom {
+    grid-area: 2 / 1 / 3 / 3;
+  }
+
+  html:not(.touch) .legend {
+    margin-top: 1.2rem;
+    display: grid;
+    gap: 0.2rem;
+  }
+
+  html:not(.touch) .legend-item {
+    display: grid;
+    grid-template-columns: 6.6rem 1fr;
+    gap: 0.6rem;
+    font-size: 0.74rem;
+    align-items: baseline;
+  }
+
+  html:not(.touch) .legend-item kbd {
+    justify-self: start;
+  }
+
+  html:not(.touch) .legend-desc {
+    display: inline;
+  }
+}
+
+/* ---------- Board ---------- */
+
+.board {
+  flex: 1;
+  min-height: 0;
+  container-type: size;
+  display: grid;
+  place-items: center;
+}
+
+.stage {
+  position: relative;
+}
 
 .grid {
+  --fit: min(calc(100cqw / var(--cols)), calc(100cqh / var(--rows)), 72px);
+  --cell: var(--fit);
   display: grid;
-  /* A board wider than the screen shrinks its cells to fit; the font scales
-     with them. Boards that fit keep the normal size. */
-  --cell: min(1.7em, calc((100vw - 48px - var(--cols) * 1px) / var(--cols)));
   grid-template-columns: repeat(var(--cols), var(--cell));
   grid-auto-rows: var(--cell);
-  justify-content: center;
-  gap: 1px;
-  background: var(--border);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  padding: 6px;
-  align-self: center;
+}
+
+/* Whole pixels, so no seams show between the tiles. */
+@supports (width: round(down, 1.5px, 1px)) {
+  .grid {
+    --cell: round(down, var(--fit), 1px);
+  }
 }
 
 .cell {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: min(1.05rem, calc(var(--cell) * 0.72));
-  background: var(--bg-panel);
-  color: var(--dim);
+  overflow: hidden;
+  font-size: calc(var(--cell) * 0.66);
+  line-height: 1;
+  font-weight: 700;
 }
 
 .cell.wall {
   background: var(--wall);
-  color: #565d66;
+  color: var(--wall-mark);
+  font-weight: 400;
 }
 
-.cell.floor {
-  background: var(--bg-panel);
+/* A faint dot on every open tile, to count by. */
+.cell.floor:not(.player) {
+  background: radial-gradient(circle, var(--wall-mark) 1px, transparent 1.6px);
 }
 
 .cell.goal {
-  background: #123321;
   color: var(--accent);
-  font-weight: 700;
+  box-shadow: inset 0 0 0 1px var(--accent);
+  text-shadow: 0 0 0.5em var(--accent);
 }
 
 /* A find marker (x): a plain walkable tile, lit up so a find has something
    visible to aim at. */
 .cell.marker {
-  background: #12233a;
-  color: #7fb4ff;
-  font-weight: 700;
+  background: #0d1b2a;
+  color: var(--door);
 }
 
 .cell.hazard {
-  background: #3a1414;
+  background: #2a100d;
   color: var(--danger);
-  font-weight: 700;
 }
 
 .cell.pit {
-  background: #241505;
+  background: #1d1206;
   color: var(--pit);
 }
 
-.cell.rubble {
-  background: #2b2412;
-  color: var(--accent2);
-}
-
+.cell.rubble,
 .cell.key {
-  background: #2b2412;
+  background: #241d08;
   color: var(--accent2);
-  font-weight: 700;
 }
 
 .cell.door {
-  background: #0f2233;
+  background: #0d2233;
   color: var(--door);
-  font-weight: 700;
+  box-shadow: inset 0 0 0 1px var(--door);
 }
 
 .cell.file {
-  background: #211a33;
+  background: #1b1429;
   color: var(--file);
-  font-weight: 700;
 }
 
 /* A chasm reads as "worse than a pit" (near-black void) until Far Jump
@@ -314,7 +459,7 @@ body {
    appearance based on the ability, only its behavior, so the level's
    own visual telegraphs "this is the harder obstacle" honestly. */
 .cell.chasm {
-  background: #05060a;
+  background: #020203;
   color: var(--chasm);
 }
 
@@ -323,30 +468,93 @@ body {
    through - same idea as the chasm above, appearance doesn't change
    once Phase is actually granted, only behavior does. */
 .cell.phasewall {
-  background: rgba(58, 63, 70, 0.4);
-  color: #7d828a;
-  border: 1px dashed #7d828a;
+  background: var(--bg);
+  color: var(--dim);
+  border: 1px dashed var(--dim);
 }
 
 .cell.secret {
-  background: #2b1424;
+  background: #2a1020;
   color: var(--secret);
-  font-weight: 700;
   animation: blink 1.4s step-end infinite;
 }
 
+/* The player is Vim's own block cursor. */
 .cell.player {
+  position: relative;
+  overflow: visible;
   background: var(--accent);
-  color: #08110d;
-  font-weight: 700;
-  border-radius: 2px;
+  color: var(--bg);
+  text-shadow: none;
+  animation: none;
+  box-shadow: 0 0 calc(var(--cell) * 0.7) rgba(108, 255, 154, 0.55);
 }
 
-.message {
-  min-height: 1.4em;
-  text-align: center;
-  color: var(--accent2);
-  font-size: 0.9rem;
+/* ---------- Afterglow (see glow.ts for how long each kind lives) ---------- */
+
+.glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.glow i {
+  position: absolute;
+  opacity: 0;
+}
+
+.glow .trail {
+  background: var(--accent);
+  animation: trail 0.7s ease-out;
+}
+
+.glow .bump {
+  box-shadow: 0 0 0 3px var(--accent);
+  animation: fade 0.16s ease-out;
+}
+
+.glow .ring {
+  box-shadow: 0 0 0 3px var(--accent2), 0 0 24px var(--accent2);
+  animation: ring 0.5s ease-out;
+}
+
+.glow .zap {
+  background: var(--danger);
+  box-shadow: 0 0 40px 10px var(--danger);
+  animation: fade 0.6s ease-out;
+}
+
+.glow .flood {
+  background: var(--accent);
+  animation: flood 0.7s ease-out;
+}
+
+@keyframes trail {
+  from {
+    opacity: 0.6;
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0.9;
+  }
+}
+
+@keyframes ring {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.4);
+  }
+}
+
+@keyframes flood {
+  25% {
+    opacity: 0.75;
+  }
 }
 
 /* ---------- Overlay ---------- */
@@ -354,10 +562,17 @@ body {
 .overlay {
   position: fixed;
   inset: 0;
-  background: rgba(3, 4, 5, 0.85);
+  background: rgba(2, 5, 3, 0.7);
   display: flex;
   align-items: center;
   justify-content: center;
+  animation: appear 0.3s 0.55s ease-out both; /* after the board has lit up */
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
 }
 
 .overlay.hidden {
@@ -365,29 +580,28 @@ body {
 }
 
 .overlay-box {
-  background: var(--bg-panel);
+  background: var(--bg);
   border: 1px solid var(--accent);
-  border-radius: 8px;
-  padding: 2rem 2.5rem;
-  text-align: center;
-  max-width: 480px;
+  box-shadow: 0 0 60px rgba(108, 255, 154, 0.18);
+  padding: 1.6rem 2rem;
+  max-width: 30rem;
+  line-height: 1.5;
 }
 
 .overlay-box h2 {
   color: var(--accent);
-  margin-top: 0;
+  font-size: 1.25rem;
+  margin: 0;
 }
 
-.overlay-note {
-  border-left: 2px solid var(--accent2);
-  padding-left: 0.8rem;
-  text-align: left;
-  font-size: 0.9rem;
+.overlay-note strong {
+  color: var(--accent2);
 }
 
 .overlay-hint {
   color: var(--dim);
   font-size: 0.85rem;
+  margin-bottom: 0;
 }
 
 /* ---------- Finder (<space>ff) ---------- */
@@ -395,7 +609,7 @@ body {
 .finder {
   position: fixed;
   inset: 0;
-  background: rgba(3, 4, 5, 0.85);
+  background: rgba(2, 5, 3, 0.8);
   display: flex;
   align-items: flex-start;
   justify-content: center;
@@ -418,8 +632,6 @@ body {
   color: var(--file);
   font-weight: 700;
   font-size: 0.8rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   margin-bottom: 0.6rem;
 }
 
@@ -466,7 +678,7 @@ body {
 }
 
 .finder-item.selected {
-  background: #2b2247;
+  background: #2a2140;
   color: var(--file);
   font-weight: 700;
 }
@@ -480,13 +692,6 @@ body {
 .finder-hint {
   color: var(--dim);
   font-size: 0.75rem;
-}
-
-footer.hint-footer {
-  color: var(--dim);
-  font-size: 0.75rem;
-  margin-top: 1rem;
-  text-align: center;
 }
 
 /* Visually hidden but available to screen readers (e.g. the "(completed)"
@@ -504,19 +709,6 @@ footer.hint-footer {
   border: 0;
 }
 
-/* Phone layout: touch-sized buttons and readable title text. */
-@media (max-width: 480px) {
-  .title-progress,
-  .command-preview {
-    font-size: 1rem;
-  }
-
-  /* Start Game, Start Over and the level buttons all carry .btn. */
-  .btn {
-    min-height: 44px;
-  }
-}
-
 /* ---------- Keys on the screen (see keypad.ts) ---------- */
 
 .keypad,
@@ -526,8 +718,6 @@ footer.hint-footer {
 
 .touch .touch-note {
   display: block;
-  margin: 0;
-  color: var(--dim);
 }
 
 .touch .keypad {
@@ -571,8 +761,8 @@ footer.hint-footer {
   font-size: 1.05rem;
   font-weight: 700;
   color: var(--accent);
-  background: #1e2329;
-  border: 1px solid #3a424c;
+  background: #0d1f14;
+  border: 1px solid #2c5f40;
   border-radius: 6px;
   cursor: pointer;
 }
@@ -597,7 +787,7 @@ footer.hint-footer {
 
 .pad-key:active {
   background: var(--accent);
-  color: #08110d;
+  color: var(--bg);
 }
 
 .key-note {
@@ -607,83 +797,37 @@ footer.hint-footer {
   font-size: 0.9rem;
 }
 
-/* With the keys out, a level fills the screen exactly: hint on top, keys under
-   the thumb, and the board as large as the space between them allows. */
-.touch #app:has(.game-screen) {
-  padding: 0;
-  min-height: 0;
-}
-
-.touch .game-screen {
-  max-width: none;
-}
-
-.touch .hint-footer,
-.touch .legend {
+/* With the keys out, everything else makes room for the board. */
+.touch .legend,
+.touch .legend-note {
   display: none;
 }
 
 .touch #game-root {
-  height: 100dvh;
   padding: 6px;
-  display: flex;
-  flex-direction: column;
   gap: 6px;
 }
 
-.touch #hud {
-  padding: 0.4rem 0.6rem;
-}
-
-/* One line each for the title and the status, so that a badge or a half-typed
-   command never pushes the board. */
-.touch .hud-top {
-  flex-direction: column;
-  gap: 4px;
-  white-space: nowrap;
-}
-
-.touch .hud-right {
-  align-items: center;
-  gap: 5px;
-  height: 20px;
-  font-size: 0.7rem;
-}
-
-.touch .badge {
-  font-size: inherit;
-}
-
 .touch .hint {
+  margin-top: 0.2rem;
   max-height: 25dvh;
   overflow-y: auto;
   font-size: 0.8rem;
 }
 
-.touch .board {
-  flex: 1;
-  min-height: 0;
-  container-type: size;
-  display: grid;
-  place-items: center;
-}
-
-.touch .grid {
-  --cell: min(
-    calc((100cqw - 14px - var(--cols) * 1px) / var(--cols)),
-    calc((100cqh - 14px - var(--rows) * 1px) / var(--rows)),
-    44px
-  );
-}
-
-.touch .cell {
-  font-size: calc(var(--cell) * 0.72);
-}
-
 .touch .message {
-  height: 2.6em; /* room for two lines */
+  height: 2.6em; /* room for two lines, so the board stays put */
   line-height: 1.3;
   font-size: 0.75rem;
+}
+
+.touch .statusline {
+  font-size: 0.7rem;
+  line-height: 44px;
+}
+
+.touch .status {
+  gap: 6px;
 }
 
 .touch .overlay {
@@ -711,7 +855,7 @@ footer.hint-footer {
     grid-area: 1 / 1 / 3 / 2;
   }
 
-  .touch .message {
+  .touch .bottom {
     grid-area: 3 / 1;
   }
 
@@ -730,17 +874,28 @@ footer.hint-footer {
     grid-area: 2 / 2 / 4 / 3;
   }
 
+  /* Start Game has to be in sight without scrolling. */
+  .touch .title-screen {
+    padding-block: 12px;
+    gap: 0.6rem;
+  }
+
   .touch .overlay,
   .touch .finder {
     padding: 12px 374px 12px 12px;
   }
 }
 
-/* Honour a request for reduced motion: stop the blinking cursor and secret
-   tiles. Nothing else here animates, so this is the whole change. */
+/* Honour a request for less motion: no afterglow, no waiting for the card. */
 @media (prefers-reduced-motion: reduce) {
+  .glow {
+    display: none;
+  }
+
   .cell.secret,
-  .finder-cursor {
+  .finder-cursor,
+  .overlay,
+  .title-run > * {
     animation: none;
   }
 }

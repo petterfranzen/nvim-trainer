@@ -319,7 +319,7 @@ export const LEVELS: LevelDef[] = [
     id: 17,
     title: 'The Grid',
     unlocks: ['count'],
-    hint: "Everything at once, and bigger: a hazard row, a pit, a phase wall, a chasm, then a key. The vault only opens to <space>ff, and there is a door inside it, so bring the key with you. One more tip: a number before a motion repeats it, e.g. 5l moves right five tiles. And if you remember two dormant shafts from early on (Deeper In) - you have everything you need for them now. To go back, reload the page and pick the level.",
+    hint: "Everything at once, and bigger: a hazard row, a pit, a phase wall, a chasm, then a key. The vault only opens to <space>ff, and there is a door inside it, so bring the key with you. One more tip: a number before a motion repeats it, e.g. 5l moves right five tiles. And if you remember two dormant shafts from early on (Deeper In) - you have everything you need for them now. To go back, press Levels and pick one.",
     inRealVim: 'a number does not always repeat: 5G goes to line 5.',
     grid: [
       '###################',

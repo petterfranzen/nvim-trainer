@@ -6,8 +6,9 @@ import { escapeHtml } from './escape.ts';
 import { commandInfo, ALL_COMMANDS, ABILITY_NAMES, ABILITY_SHORT_NAMES } from './commands.ts';
 import { getProgress, markCompleted } from './storage.ts';
 import { fuzzyMatch } from './fuzzy.ts';
+import { Glow } from './glow.ts';
 import { keypadHtml, type KeypadState } from './keypad.ts';
-import type { AbilityId, CommandId } from './types.ts';
+import type { Point, AbilityId, CommandId } from './types.ts';
 
 type StepResult = ReturnType<Engine['step']>;
 
@@ -63,6 +64,8 @@ export class GameController {
   private grid: HTMLElement;
   private hud: HTMLElement;
   private message: HTMLElement;
+  private status: HTMLElement;
+  private glow: Glow;
   private overlay: HTMLElement;
   private finder: HTMLElement;
   private keypad: HTMLElement;
@@ -84,8 +87,16 @@ export class GameController {
     this.root = root;
     this.root.innerHTML = `
       <div id="hud"></div>
-      <div class="board"><div id="grid" class="grid"></div></div>
-      <div id="message" class="message" role="status" aria-live="polite"></div>
+      <div class="board">
+        <div class="stage"><div id="grid" class="grid"></div><div id="glow" class="glow" aria-hidden="true"></div></div>
+      </div>
+      <div class="bottom">
+        <div id="message" class="message" role="status" aria-live="polite"></div>
+        <div class="statusline">
+          <div id="status" class="status"></div>
+          <button type="button" id="levels-btn" class="levels-btn">Levels</button>
+        </div>
+      </div>
       <div id="overlay" class="overlay hidden"></div>
       <div id="finder" class="finder hidden"></div>
       <div id="keypad" class="keypad" role="group" aria-label="Keys"></div>
@@ -93,6 +104,8 @@ export class GameController {
     this.hud = this.root.querySelector('#hud')!;
     this.grid = this.root.querySelector('#grid')!;
     this.message = this.root.querySelector('#message')!;
+    this.status = this.root.querySelector('#status')!;
+    this.glow = new Glow(this.root.querySelector('#glow')!);
     this.overlay = this.root.querySelector('#overlay')!;
     this.finder = this.root.querySelector('#finder')!;
     this.keypad = this.root.querySelector('#keypad')!;
@@ -112,6 +125,7 @@ export class GameController {
     this.recomputeUnlocked();
     this.engine = new Engine(LEVELS[levelIndex], this.unlockedAbilities);
     this.fileIcons = new Map((LEVELS[levelIndex].files ?? []).map((f) => [`${f.pos.x},${f.pos.y}`, f.icon]));
+    this.glow.reset(this.engine.state.grid[0].length, this.engine.state.grid.length);
     this.overlay.classList.add('hidden');
     this.exitSearchMode(false);
     this.setMessage('');
@@ -174,7 +188,7 @@ export class GameController {
     // that sequence never does on its own (it just starts buffering).
     if (e.key === ' ') e.preventDefault();
     const parsed = this.input.handleKey(e.key);
-    this.renderHud(); // reflect any pending chord/count buffer
+    this.renderStatus(); // reflect any pending chord/count buffer
     if (!parsed) return;
 
     if (!this.isUsable(parsed.id)) {
@@ -195,13 +209,27 @@ export class GameController {
       this.enterSearchMode();
       return;
     }
+    const from = { ...this.engine.state.player };
     const last = this.runCommand(id, count, target);
     this.renderAll();
+    this.showMotion(from, last.kind);
     if (last.kind === 'won') {
       this.onLevelComplete();
       return;
     }
     this.setMessage(RESULT_MESSAGES[last.kind] ?? '');
+  }
+
+  /** Lights up what a command just did; see glow.ts. */
+  private showMotion(from: Point, kind: StepResult['kind']) {
+    const to = this.engine.state.player;
+    if (kind === 'zapped') {
+      this.glow.mark('zap', to);
+      return;
+    }
+    if (from.x !== to.x || from.y !== to.y) this.glow.trail(from, to);
+    else if (kind === 'blocked' || kind === 'noop') this.glow.mark('bump', to);
+    if (kind !== 'moved' && kind !== 'blocked' && kind !== 'noop' && kind !== 'won') this.glow.mark('ring', to);
   }
 
   /** Runs a command (repeated for a count where that applies) and returns the last result. */
@@ -248,6 +276,7 @@ export class GameController {
     if (!target) return;
     const result = this.engine.warp(target.pos);
     this.renderAll();
+    this.glow.mark('ring', this.engine.state.player);
     if (result.kind === 'won') this.onLevelComplete();
     else if (result.kind === 'secret-found') this.setMessage('Secret found!');
   }
@@ -324,6 +353,7 @@ export class GameController {
 
     const realVim = level.inRealVim ? `<p class="overlay-note"><strong>In real Vim:</strong> ${escapeHtml(level.inRealVim)}</p>` : '';
 
+    this.glow.flood(this.engine.state.player);
     this.overlay.classList.remove('hidden');
     this.overlay.innerHTML = isLast
       ? `<div class="overlay-box">
@@ -360,7 +390,7 @@ export class GameController {
 
   private renderAll() {
     renderGrid(this.grid, this.engine.state, this.fileIcons);
-    this.renderHud();
+    this.renderStatus();
     this.renderKeypad();
   }
 
@@ -395,29 +425,30 @@ export class GameController {
   private renderLevelInfo() {
     const level = LEVELS[this.levelIndex];
     const legend = ALL_COMMANDS.filter((c) => this.unlocked.has(c.id))
-      .map((c) => `<span class="legend-item"><kbd>${escapeHtml(c.keys)}</kbd><span class="legend-desc">${escapeHtml(c.description)}</span></span>`)
+      // What this level teaches comes first.
+      .sort((a, b) => Number(level.unlocks.includes(b.id)) - Number(level.unlocks.includes(a.id)))
+      .map((c) => `<span class="legend-item ${level.unlocks.includes(c.id) ? 'fresh' : ''}"><kbd>${escapeHtml(c.keys)}</kbd><span class="legend-desc">${escapeHtml(c.description)}</span></span>`)
       .join('');
     this.hud.innerHTML = `
-      <div class="hud-top"></div>
+      <h1 class="level-name"><span>Level ${this.levelIndex + 1}/${LEVELS.length}:</span> ${escapeHtml(level.title)}</h1>
       <div class="hint">${escapeHtml(level.hint)}</div>
       <div class="legend">${legend}</div>
+      <p class="legend-note">Esc cancels a half-typed command, just like in Vim.</p>
     `;
   }
 
-  private renderHud() {
-    const level = LEVELS[this.levelIndex];
+  /** The line under the board, laid out like Vim's: mode, then a half-typed command. */
+  private renderStatus() {
     const buffer = this.input.displayBuffer;
     const abilityBadges = [...this.unlockedAbilities]
       .map((a) => `<span class="badge badge-ability">${escapeHtml(ABILITY_SHORT_NAMES[a])}</span>`)
       .join('');
-    this.hud.querySelector('.hud-top')!.innerHTML = `
-        <span class="level-name">Level ${this.levelIndex + 1}/${LEVELS.length}: ${escapeHtml(level.title)}</span>
-        <span class="hud-right">
-          ${abilityBadges}
-          ${this.engine.state.hasItem ? '<span class="badge">holding key</span>' : ''}
-          <span class="moves">moves: ${this.engine.state.moves}</span>
-          <span class="buffer">${buffer ? `[${escapeHtml(buffer)}]` : ''}</span>
-        </span>
+    this.status.innerHTML = `
+      <span class="mode">NORMAL</span>
+      <span class="moves">moves: ${this.engine.state.moves}</span>
+      ${abilityBadges}
+      ${this.engine.state.hasItem ? '<span class="badge">holding key</span>' : ''}
+      <span class="buffer">${escapeHtml(buffer)}</span>
     `;
   }
 }

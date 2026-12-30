@@ -58,6 +58,13 @@ async function main() {
   const hudText = await page.locator('#hud .level-name').textContent();
   assert(hudText.includes('Line Endings'), `picking level 2 from the level-select screen opens it (got "${hudText}")`);
 
+  console.log('== The Levels button ==');
+  await page.click('#levels-btn');
+  assert(await page.locator('.level-select').isVisible(), 'Levels goes back to the level list');
+  await page.keyboard.press('j');
+  await page.keyboard.press('Enter');
+  assert((await page.locator('.moves').textContent()).includes('moves: 0'), 'Enter opens the next level, and the game left behind hears no keys');
+
   console.log('== <space>ff finder ==');
   // Jump straight to level 9 (index 8) rather than replaying levels 1-8
   // again here - playtest.mjs already covers the happy path of actually
