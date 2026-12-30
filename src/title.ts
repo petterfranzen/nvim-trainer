@@ -2,7 +2,7 @@ import { LEVELS } from './game/levels.ts';
 import { escapeHtml } from './game/escape.ts';
 
 /** The title, carved in the same # as the dungeon's walls. */
-const TITLE_ART = [
+export const TITLE_ART = [
   '#...# ### #...#',
   '#...# .#. ##.##',
   '#...# .#. #.#.#',

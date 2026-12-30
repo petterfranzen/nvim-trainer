@@ -43,6 +43,11 @@ export function renderGrid(container: HTMLElement, state: LevelState, fileIcons?
       cells.push(cellHtml(tile, isPlayer, icon));
     }
   }
+  drawCells(container, cells);
+}
+
+/** Puts the cells on the page, leaving alone those that are already there. */
+export function drawCells(container: HTMLElement, cells: string[]) {
   const before = drawn.get(container);
   drawn.set(container, cells);
   if (before?.length !== cells.length) {

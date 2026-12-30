@@ -97,6 +97,37 @@ export function keypadHtml(state: KeypadState): string {
   }
 }
 
+/** Keeps the keys on the screen up to date. */
+export class Keypad {
+  private shown = '';
+  private pad: HTMLElement;
+  private note: HTMLElement;
+
+  /** `note` reads out what a new set of keys asks for. */
+  constructor(pad: HTMLElement, note: HTMLElement) {
+    this.pad = pad;
+    this.note = note;
+  }
+
+  /** `pending`: a command is half typed. */
+  show(state: KeypadState, pending: boolean) {
+    this.pad.classList.toggle('pending', pending);
+    const html = keypadHtml(state);
+    if (html === this.shown) return; // a key being held down stays in place
+    // A smaller set of keys keeps the height of the commands, so the board
+    // above it does not jump.
+    if (state.mode === 'commands') this.pad.style.setProperty('min-height', '0');
+    else if (this.shown.includes('commands')) {
+      this.pad.style.setProperty('min-height', `${this.pad.offsetHeight}px`);
+    }
+    this.shown = html;
+    const hadFocus = this.pad.contains(document.activeElement);
+    this.pad.innerHTML = html;
+    this.note.textContent = this.pad.querySelector('.key-note')?.textContent ?? '';
+    if (hadFocus) focusFirstKey(this.pad);
+  }
+}
+
 const HOLD_DELAY = 350;
 const HOLD_EVERY = 110;
 
@@ -108,7 +139,7 @@ function press(button: HTMLElement) {
 }
 
 /** For a screen reader or a switch, whose place is lost when the keys change. */
-export function focusFirstKey(pad: HTMLElement) {
+function focusFirstKey(pad: HTMLElement) {
   const keys = [...pad.querySelectorAll<HTMLElement>('.pad-key')];
   keys.find((key) => getComputedStyle(key).visibility === 'visible')?.focus({ preventScroll: true });
 }

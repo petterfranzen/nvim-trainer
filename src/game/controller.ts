@@ -1,4 +1,5 @@
 import { Engine } from './engine.ts';
+import { runCommand } from './run.ts';
 import { InputBuffer } from './input.ts';
 import { LEVELS } from './levels.ts';
 import { renderGrid } from './render.ts';
@@ -9,36 +10,10 @@ import { fuzzyMatch } from './fuzzy.ts';
 import { Glow } from './glow.ts';
 import { noteOverflow } from './overflow.ts';
 import { Pace } from './pace.ts';
-import { focusFirstKey, keypadHtml, type KeypadState } from './keypad.ts';
+import { Keypad, type KeypadState } from './keypad.ts';
 import type { Point, AbilityId, CommandId } from './types.ts';
 
 type StepResult = ReturnType<Engine['step']>;
-
-/** The engine call each command key is wired to (`ff` opens the finder instead). */
-const ENGINE_ACTIONS: Partial<Record<CommandId, (engine: Engine) => StepResult>> = {
-  h: (e) => e.step(-1, 0),
-  j: (e) => e.step(0, 1),
-  k: (e) => e.step(0, -1),
-  l: (e) => e.step(1, 0),
-  w: (e) => e.wordForward(),
-  b: (e) => e.wordBack(),
-  e: (e) => e.wordEnd(),
-  '0': (e) => e.lineStart(),
-  $: (e) => e.lineEnd(),
-  gg: (e) => e.top(),
-  G: (e) => e.bottom(),
-  dd: (e) => e.destroy(),
-  yy: (e) => e.yank(),
-  p: (e) => e.put(),
-};
-
-/** Commands a count prefix repeats; every other command runs once. */
-const REPEATABLE = new Set<CommandId>(['h', 'j', 'k', 'l', 'w', 'b', 'e']);
-const MAX_REPEATS = 50;
-/** A count is always at least one and never more than the repeat ceiling. */
-const clampCount = (n: number) => Math.max(1, Math.min(n, MAX_REPEATS));
-/** Results that end a counted repeat early. */
-const STOPS_REPEAT = new Set<StepResult['kind']>(['zapped', 'won', 'blocked']);
 
 /** Message shown after a command, by result kind; anything else clears it. */
 const RESULT_MESSAGES: Partial<Record<StepResult['kind'], string>> = {
@@ -75,9 +50,7 @@ export class GameController {
   private pace = new Pace();
   private overlay: HTMLElement;
   private finder: HTMLElement;
-  private keypad: HTMLElement;
-  private keypadShown = '';
-  private keypadNote: HTMLElement;
+  private keypad: Keypad;
   private resized = new ResizeObserver(() => {
     this.measureRoom();
     this.followPlayer('instant');
@@ -128,8 +101,7 @@ export class GameController {
     this.glow = new Glow(this.root.querySelector('#glow')!);
     this.overlay = this.root.querySelector('#overlay')!;
     this.finder = this.root.querySelector('#finder')!;
-    this.keypad = this.root.querySelector('#keypad')!;
-    this.keypadNote = this.root.querySelector('#keypad-note')!;
+    this.keypad = new Keypad(this.root.querySelector('#keypad')!, this.root.querySelector('#keypad-note')!);
     this.resized.observe(this.board);
     this.resized.observe(this.hud);
     // Scrolling does not bubble, so listen on the way down.
@@ -246,7 +218,7 @@ export class GameController {
       return;
     }
     const from = { ...this.engine.state.player };
-    const last = this.runCommand(id, count, target);
+    const last = runCommand(this.engine, id, count, target);
     this.renderAll();
     this.showMotion(from, last.kind);
     if (last.kind === 'won') {
@@ -269,26 +241,6 @@ export class GameController {
       if ('.@'.includes(this.engine.state.grid[from.y][from.x])) this.glow.ghost(from);
     } else if (kind === 'blocked' || kind === 'noop') this.glow.mark('bump', to);
     if (kind !== 'moved' && kind !== 'blocked' && kind !== 'noop' && kind !== 'won') this.glow.mark('ring', to);
-  }
-
-  /** Runs a command (repeated for a count where that applies) and returns the last result. */
-  private runCommand(id: CommandId, count: number, target?: string): StepResult {
-    // The finds and their repeats carry their count into the engine directly:
-    // for a find it is "the Nth occurrence" (2fx is the second x), for ; and ,
-    // "repeat N more times" - neither is a plain re-run of the last result like hjkl are.
-    const n = clampCount(count);
-    if (id === 'f' || id === 't') return this.engine.find(target ?? '', id === 't', n);
-    if (id === 'F' || id === 'T') return this.engine.find(target ?? '', id === 'T', n, -1);
-    if (id === ';' || id === ',') return this.engine.repeatFind(n, id === ',');
-    let last: StepResult = { kind: 'noop' };
-    const run = ENGINE_ACTIONS[id];
-    if (!run) return last;
-    const times = REPEATABLE.has(id) ? n : 1;
-    for (let i = 0; i < times; i++) {
-      last = run(this.engine);
-      if (STOPS_REPEAT.has(last.kind)) break;
-    }
-    return last;
   }
 
   private enterSearchMode() {
@@ -489,21 +441,7 @@ export class GameController {
   }
 
   private renderKeypad() {
-    this.keypad.classList.toggle('pending', this.input.displayBuffer !== '');
-    const state = this.keypadState();
-    const html = keypadHtml(state);
-    if (html === this.keypadShown) return; // a key being held down stays in place
-    // A smaller set of keys keeps the height of the commands, so the board
-    // above it does not jump.
-    if (state.mode === 'commands') this.keypad.style.setProperty('min-height', '0');
-    else if (this.keypadShown.includes('commands')) {
-      this.keypad.style.setProperty('min-height', `${this.keypad.offsetHeight}px`);
-    }
-    this.keypadShown = html;
-    const hadFocus = this.keypad.contains(document.activeElement);
-    this.keypad.innerHTML = html;
-    this.keypadNote.textContent = this.keypad.querySelector('.key-note')?.textContent ?? '';
-    if (hadFocus) focusFirstKey(this.keypad);
+    this.keypad.show(this.keypadState(), this.input.displayBuffer !== '');
   }
 
   /** The parts of the HUD that stay the same through a level. */
