@@ -34,6 +34,27 @@ async function main() {
 
   console.log('== Title screen ==');
   await assert(await page.locator('h1:has-text("VIM QUEST")').isVisible(), 'title screen shows VIM QUEST');
+
+  console.log('== What a shared link and the browser tab show ==');
+  const pictures = await page.evaluate(async () => {
+    const attr = (selector, name) => document.querySelector(selector).getAttribute(name);
+    const size = async (src) => {
+      const img = new Image();
+      img.src = src;
+      await img.decode();
+      return `${img.naturalWidth}x${img.naturalHeight}`;
+    };
+    // The share picture's address is a full one, as sharing needs; look the file up here.
+    const share = attr('meta[property="og:image"]', 'content');
+    return {
+      share: share.startsWith('https://petterfranzen.github.io/nvim-trainer/') && (await size(share.split('/').pop())),
+      touch: await size(attr('link[rel="apple-touch-icon"]', 'href')),
+      icon: await size(attr('link[rel="icon"]', 'href')).then(() => 'loads'),
+    };
+  });
+  assert(pictures.share === '1200x630', `the share picture is 1200x630 (got ${pictures.share})`);
+  assert(pictures.touch === '180x180' && pictures.icon === 'loads', `both icons load (got ${pictures.touch}, ${pictures.icon})`);
+
   await page.click('#start-btn');
   await page.waitForSelector('#hud');
 

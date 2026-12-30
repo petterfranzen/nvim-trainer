@@ -8,6 +8,9 @@ requires you to use that command to solve the level. Deeper in, two
 permanent upgrades change what those same commands can *do* rather than
 adding new ones to learn - see "Permanent upgrades and backtracking" below.
 
+**Play it: <https://petterfranzen.github.io/nvim-trainer/>** (once Pages is
+switched on, see "Publishing")
+
 ## Why this exists
 
 Vim motions only become muscle memory once chaining them stops feeling like
@@ -47,6 +50,7 @@ npm run preview        # preview the production build
 npm run playtest       # headless Playwright run through all 19 levels
 npm run playtest:edge  # headless check of locked-command feedback, save/continue, the finder, and backtracking
 npm run invariants     # prove each level's rule: no earlier command can skip it, and the chasm/phase gates hold
+npm run pictures       # redraw the share picture and phone icon in public/
 npm test               # vitest unit tests (no browser needed)
 ```
 
@@ -77,6 +81,15 @@ regression shows up as a named failing test rather than only as a level that
 stopped being solvable. One of the tests is a guard: it fails if any value
 interpolated into an `innerHTML` template is not run through `escapeHtml`
 (`src/game/escape.ts`).
+
+## Publishing
+
+Every push to `main` that passes CI is published to GitHub Pages: the
+playtests run against the finished build, served from `/nvim-trainer/`, and
+those same files go online. It needs one manual step, once: **Settings >
+Pages > Source: GitHub Actions**. Until then CI stays green, publishing is
+skipped, and the run says why. After switching it on, press **Run workflow**
+on the CI workflow, or just wait for the next push.
 
 ## How to play
 
@@ -259,7 +272,8 @@ close the run with the character finds:
 ## Project structure
 
 ```
-index.html
+index.html              - page, title and the text shown when a link is shared
+public/                 - icons and share picture
 src/
   main.ts              - app shell, wiring
   title.ts             - title screen markup
@@ -278,6 +292,7 @@ src/
 scripts/
   playtest.mjs          - headless end-to-end playtest of all 19 levels
   playtest-edge.mjs      - headless check of locked commands, save/continue, the finder, and backtracking
+  pictures.mjs           - draws the share picture and the phone icon
   invariants.mjs         - level-rule proofs: no earlier command skips a level, chasm/phase gates hold
 test/                   - vitest unit tests
 ```
