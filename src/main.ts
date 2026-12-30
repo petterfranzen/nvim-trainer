@@ -1,6 +1,7 @@
 import './style.css';
 import { GameController, getInitialLevel } from './game/controller.ts';
 import { getProgress, resetProgress } from './game/storage.ts';
+import { followInputDevice, listenToKeypad } from './game/keypad.ts';
 import { titleScreenHtml } from './title.ts';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
@@ -40,7 +41,9 @@ function startGame(levelIndex: number) {
   const gameRoot = app.querySelector<HTMLDivElement>('#game-root')!;
   controller = new GameController(gameRoot);
   controller.onGameComplete = () => showTitle();
+  listenToKeypad(gameRoot.querySelector<HTMLElement>('#keypad')!);
   controller.start(levelIndex);
 }
 
+followInputDevice();
 showTitle();

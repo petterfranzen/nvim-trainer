@@ -6,6 +6,7 @@ import { escapeHtml } from './escape.ts';
 import { commandInfo, ALL_COMMANDS, ABILITY_NAMES, ABILITY_SHORT_NAMES } from './commands.ts';
 import { getProgress, markCompleted } from './storage.ts';
 import { fuzzyMatch } from './fuzzy.ts';
+import { keypadHtml, type KeypadState } from './keypad.ts';
 import type { AbilityId, CommandId } from './types.ts';
 
 type StepResult = ReturnType<Engine['step']>;
@@ -64,6 +65,8 @@ export class GameController {
   private message: HTMLElement;
   private overlay: HTMLElement;
   private finder: HTMLElement;
+  private keypad: HTMLElement;
+  private keypadShown = '';
   private keyHandler = (e: KeyboardEvent) => this.onKeyDown(e);
 
   // <space>ff's live search state - see enterSearchMode/renderFinder.
@@ -81,16 +84,18 @@ export class GameController {
     this.root = root;
     this.root.innerHTML = `
       <div id="hud"></div>
-      <div id="grid" class="grid"></div>
+      <div class="board"><div id="grid" class="grid"></div></div>
       <div id="message" class="message" role="status" aria-live="polite"></div>
       <div id="overlay" class="overlay hidden"></div>
       <div id="finder" class="finder hidden"></div>
+      <div id="keypad" class="keypad" role="group" aria-label="Keys"></div>
     `;
     this.hud = this.root.querySelector('#hud')!;
     this.grid = this.root.querySelector('#grid')!;
     this.message = this.root.querySelector('#message')!;
     this.overlay = this.root.querySelector('#overlay')!;
     this.finder = this.root.querySelector('#finder')!;
+    this.keypad = this.root.querySelector('#keypad')!;
     document.addEventListener('keydown', this.keyHandler);
   }
 
@@ -110,6 +115,7 @@ export class GameController {
     this.overlay.classList.add('hidden');
     this.exitSearchMode(false);
     this.setMessage('');
+    this.renderLevelInfo();
     this.renderAll();
   }
 
@@ -135,6 +141,11 @@ export class GameController {
   }
 
   private onKeyDown(e: KeyboardEvent) {
+    this.handleKey(e);
+    this.renderKeypad();
+  }
+
+  private handleKey(e: KeyboardEvent) {
     if (!this.overlay.classList.contains('hidden')) {
       this.handleOverlayKey(e);
       return;
@@ -350,19 +361,56 @@ export class GameController {
   private renderAll() {
     renderGrid(this.grid, this.engine.state, this.fileIcons);
     this.renderHud();
+    this.renderKeypad();
   }
 
-  private renderHud() {
+  /** The on-screen keys follow what the next key can be; see keypad.ts. */
+  private keypadState(): KeypadState {
+    const level = LEVELS[this.levelIndex];
+    if (!this.overlay.classList.contains('hidden')) return { mode: 'card' };
+    if (this.searchMode) return { mode: 'finder', names: (level.files ?? []).map((f) => f.name) };
+    if (this.input.awaitsCharacter) {
+      const { grid, player } = this.engine.state;
+      const characters = [...new Set(grid[player.y])].filter((tile) => tile !== '#' && tile !== '.');
+      return { mode: 'target', characters };
+    }
+    return { mode: 'commands', unlocked: this.unlocked, fresh: level.unlocks };
+  }
+
+  private renderKeypad() {
+    const state = this.keypadState();
+    const html = keypadHtml(state);
+    if (html === this.keypadShown) return; // a key being held down stays in place
+    // A smaller set of keys keeps the height of the commands, so the board
+    // above it does not jump.
+    if (state.mode === 'commands') this.keypad.style.setProperty('min-height', '0');
+    else if (this.keypadShown.includes('commands')) {
+      this.keypad.style.setProperty('min-height', `${this.keypad.offsetHeight}px`);
+    }
+    this.keypadShown = html;
+    this.keypad.innerHTML = html;
+  }
+
+  /** The parts of the HUD that stay the same through a level. */
+  private renderLevelInfo() {
     const level = LEVELS[this.levelIndex];
     const legend = ALL_COMMANDS.filter((c) => this.unlocked.has(c.id))
       .map((c) => `<span class="legend-item"><kbd>${escapeHtml(c.keys)}</kbd><span class="legend-desc">${escapeHtml(c.description)}</span></span>`)
       .join('');
+    this.hud.innerHTML = `
+      <div class="hud-top"></div>
+      <div class="hint">${escapeHtml(level.hint)}</div>
+      <div class="legend">${legend}</div>
+    `;
+  }
+
+  private renderHud() {
+    const level = LEVELS[this.levelIndex];
     const buffer = this.input.displayBuffer;
     const abilityBadges = [...this.unlockedAbilities]
       .map((a) => `<span class="badge badge-ability">${escapeHtml(ABILITY_SHORT_NAMES[a])}</span>`)
       .join('');
-    this.hud.innerHTML = `
-      <div class="hud-top">
+    this.hud.querySelector('.hud-top')!.innerHTML = `
         <span class="level-name">Level ${this.levelIndex + 1}/${LEVELS.length}: ${escapeHtml(level.title)}</span>
         <span class="hud-right">
           ${abilityBadges}
@@ -370,9 +418,6 @@ export class GameController {
           <span class="moves">moves: ${this.engine.state.moves}</span>
           <span class="buffer">${buffer ? `[${escapeHtml(buffer)}]` : ''}</span>
         </span>
-      </div>
-      <div class="hint">${escapeHtml(level.hint)}</div>
-      <div class="legend">${legend}</div>
     `;
   }
 }

@@ -1,6 +1,6 @@
 name: CI
 
-# Builds the app, runs the unit tests and invariants, and both headless
+# Builds the app, runs the unit tests and invariants, and the headless
 # Playwright playtests on every PR and on main. On main, the build that passed
 # is then published to GitHub Pages. Actions are pinned to a full commit SHA
 # so a retagged action cannot change what runs.
@@ -75,6 +75,9 @@ jobs:
 
       - name: Playtest (edge cases)
         run: npm run playtest:edge
+
+      - name: Playtest (by thumb, on three phone sizes)
+        run: npm run playtest:thumb
 
       - name: Keep the build for publishing
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'

@@ -517,6 +517,225 @@ footer.hint-footer {
   }
 }
 
+/* ---------- Keys on the screen (see keypad.ts) ---------- */
+
+.keypad,
+.touch-note {
+  display: none;
+}
+
+.touch .touch-note {
+  display: block;
+  margin: 0;
+  color: var(--dim);
+}
+
+.touch .keypad {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  position: relative;
+  z-index: 1; /* above the finder and the level card */
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.key-set {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.keypad .digits,
+.keypad.show-digits .commands {
+  display: none;
+}
+
+.keypad.show-digits .digits {
+  display: flex;
+}
+
+.key-row {
+  display: flex;
+  gap: 6px;
+}
+
+.pad-key {
+  flex: 1;
+  min-width: 44px;
+  height: 44px;
+  padding: 0;
+  font-family: inherit;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--accent);
+  background: #1e2329;
+  border: 1px solid #3a424c;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.key-row.walk .pad-key {
+  height: 52px;
+}
+
+.pad-key.fresh {
+  border-color: var(--accent);
+}
+
+.pad-key[data-keys='Space f f'] {
+  font-size: 0.8rem;
+}
+
+.pad-key.quiet {
+  color: var(--fg);
+  font-weight: 400;
+  font-size: 0.9rem;
+}
+
+.pad-key:active {
+  background: var(--accent);
+  color: #08110d;
+}
+
+.key-note {
+  margin: 0;
+  text-align: center;
+  color: var(--accent2);
+  font-size: 0.9rem;
+}
+
+/* With the keys out, a level fills the screen exactly: hint on top, keys under
+   the thumb, and the board as large as the space between them allows. */
+.touch #app:has(.game-screen) {
+  padding: 0;
+  min-height: 0;
+}
+
+.touch .game-screen {
+  max-width: none;
+}
+
+.touch .hint-footer,
+.touch .legend {
+  display: none;
+}
+
+.touch #game-root {
+  height: 100dvh;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.touch #hud {
+  padding: 0.4rem 0.6rem;
+}
+
+/* One line each for the title and the status, so that a badge or a half-typed
+   command never pushes the board. */
+.touch .hud-top {
+  flex-direction: column;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.touch .hud-right {
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  font-size: 0.7rem;
+}
+
+.touch .badge {
+  font-size: inherit;
+}
+
+.touch .hint {
+  max-height: 25dvh;
+  overflow-y: auto;
+  font-size: 0.8rem;
+}
+
+.touch .board {
+  flex: 1;
+  min-height: 0;
+  container-type: size;
+  display: grid;
+  place-items: center;
+}
+
+.touch .grid {
+  --cell: min(
+    calc((100cqw - 14px - var(--cols) * 1px) / var(--cols)),
+    calc((100cqh - 14px - var(--rows) * 1px) / var(--rows)),
+    44px
+  );
+}
+
+.touch .cell {
+  font-size: calc(var(--cell) * 0.72);
+}
+
+.touch .message {
+  height: 2.6em; /* room for two lines */
+  line-height: 1.3;
+  font-size: 0.75rem;
+}
+
+.touch .overlay {
+  padding: 12px 12px 80px;
+}
+
+.touch .overlay-box {
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 1rem 1.25rem;
+}
+
+.touch .finder {
+  padding-top: 12px;
+}
+
+/* A phone on its side: the board on the left, everything else on the right. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .touch #game-root {
+    display: grid;
+    grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr) 356px;
+  }
+
+  .touch .board {
+    grid-area: 1 / 1 / 3 / 2;
+  }
+
+  .touch .message {
+    grid-area: 3 / 1;
+  }
+
+  .touch #hud {
+    grid-area: 1 / 2;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .touch .hint {
+    max-height: none;
+  }
+
+  .touch .keypad {
+    grid-area: 2 / 2 / 4 / 3;
+  }
+
+  .touch .overlay,
+  .touch .finder {
+    padding: 12px 374px 12px 12px;
+  }
+}
+
 /* Honour a request for reduced motion: stop the blinking cursor and secret
    tiles. Nothing else here animates, so this is the whole change. */
 @media (prefers-reduced-motion: reduce) {

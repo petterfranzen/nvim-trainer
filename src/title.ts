@@ -60,6 +60,8 @@ export function titleScreenHtml(progress: TitleProgress): string {
              <button class="btn secondary" id="restart-btn">Start Over</button>`
           : `<div><button class="btn" id="start-btn" autofocus>Start Game</button></div>`
       }
+      <p class="touch-note">No keyboard? You get the keys on the screen, so go ahead and play.
+        Vim itself lives on a real keyboard: come back with one to make it stick.</p>
       <p class="title-progress">${
         hasProgress
           ? `Progress: ${progress.completed.length}/${LEVELS.length} levels complete`

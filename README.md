@@ -48,6 +48,7 @@ Other scripts:
 npm run build          # production build to dist/
 npm run preview        # preview the production build
 npm run playtest       # headless Playwright run through all 19 levels
+npm run playtest:thumb # all 19 levels again, by tapping the on-screen keys, on three phone sizes
 npm run playtest:edge  # headless check of locked-command feedback, save/continue, the finder, and backtracking
 npm run invariants     # prove each level's rule: no earlier command can skip it, and the chasm/phase gates hold
 npm run pictures       # redraw the share picture and phone icon in public/
@@ -81,6 +82,16 @@ regression shows up as a named failing test rather than only as a level that
 stopped being solvable. One of the tests is a guard: it fails if any value
 interpolated into an `innerHTML` template is not run through `escapeHtml`
 (`src/game/escape.ts`).
+
+## On a phone
+
+Vim belongs on a real keyboard, and the game says so. But a visitor without
+one can still play: on a touch screen the commands unlocked so far appear as
+keys under the board (`src/game/keypad.ts`). They send the same keydown events
+a keyboard would, so the parser and the rules are the same. The keys follow
+the game: after `f` they are the characters on your row, in the finder they
+are letters, and `123` gives a count. Hold `h` `j` `k` `l` to keep walking.
+Typing on a real keyboard puts them away.
 
 ## Publishing
 
@@ -288,9 +299,12 @@ src/
     commands.ts          - command/ability metadata used by the HUD legend
     escape.ts            - escapeHtml, used for everything put into innerHTML
     storage.ts           - localStorage progress persistence
+    keypad.ts           - the on-screen keys for touch screens
     controller.ts        - glues engine+input+render+storage into a playable level, plus the finder overlay
 scripts/
   playtest.mjs          - headless end-to-end playtest of all 19 levels
+  playtest-thumb.mjs     - the same solutions, tapped on the on-screen keys at three phone sizes
+  solutions.mjs          - the keys that solve each level, shared by the two above
   playtest-edge.mjs      - headless check of locked commands, save/continue, the finder, and backtracking
   pictures.mjs           - draws the share picture and the phone icon
   invariants.mjs         - level-rule proofs: no earlier command skips a level, chasm/phase gates hold
