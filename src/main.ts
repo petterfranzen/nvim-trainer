@@ -1,12 +1,19 @@
+import { askFirst } from './ask-first.ts';
 import './style.css';
 import { GameController, getInitialLevel } from './game/controller.ts';
 import { getProgress, resetProgress } from './game/storage.ts';
+import { followInputDevice, listenToKeypad } from './game/keypad.ts';
 import { titleScreenHtml } from './title.ts';
+import { ignoreStrayClicks } from './stray-clicks.ts';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 let controller: GameController | null = null;
 
+/** How long the start page ignores presses meant for the screen before it. */
+const SETTLE_MS = 500;
+
 function showTitle() {
+  const fromGame = controller !== null;
   if (controller) {
     controller.destroy();
     controller = null;
@@ -16,17 +23,40 @@ function showTitle() {
   // Open the title with the main button focused (Start, or the continue
   // level when there is saved progress): titleScreenHtml marks it
   // `autofocus`, so Enter starts the game without a Tab first.
-  app.querySelector<HTMLButtonElement>('[autofocus]')?.focus();
+  const page = app.querySelector<HTMLElement>('.title-screen')!;
+  const main = page.querySelector<HTMLButtonElement>('[autofocus]');
+  main?.focus();
+  if (fromGame) {
+    // The focus has scrolled the page to its place. Only the focus itself waits:
+    // a page that moved later would put another level under the finger.
+    main?.blur();
+    page.inert = true;
+    setTimeout(() => {
+      page.inert = false;
+      main?.focus({ preventScroll: true });
+    }, SETTLE_MS);
+  }
+  // A key still held down from the game must not press the button either.
+  page.addEventListener('keydown', (e) => {
+    if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault();
+  });
 
   app.querySelector('#start-btn')?.addEventListener('click', () => {
     startGame(getInitialLevel());
   });
-  app.querySelector('#restart-btn')?.addEventListener('click', () => {
-    resetProgress();
-    startGame(0);
-  });
+  listenToStartOver();
   app.querySelectorAll<HTMLButtonElement>('.level-btn').forEach((btn) => {
     btn.addEventListener('click', () => startGame(Number(btn.dataset.level)));
+  });
+}
+
+function listenToStartOver() {
+  const start = app.querySelector<HTMLButtonElement>('#restart-btn');
+  if (!start) return;
+  askFirst(start, app.querySelector<HTMLElement>('#restart-ask')!, app.querySelector<HTMLButtonElement>('#restart-keep')!);
+  app.querySelector('#restart-erase')!.addEventListener('click', () => {
+    resetProgress();
+    startGame(0);
   });
 }
 
@@ -34,13 +64,16 @@ function startGame(levelIndex: number) {
   app.innerHTML = `
     <div class="game-screen">
       <div id="game-root"></div>
-      <footer class="hint-footer">Esc cancels a half-typed command, just like in Vim.</footer>
     </div>
   `;
   const gameRoot = app.querySelector<HTMLDivElement>('#game-root')!;
   controller = new GameController(gameRoot);
   controller.onGameComplete = () => showTitle();
+  gameRoot.querySelector('#levels-btn')!.addEventListener('click', () => showTitle());
+  listenToKeypad(gameRoot.querySelector<HTMLElement>('#keypad')!);
   controller.start(levelIndex);
 }
 
+ignoreStrayClicks();
+followInputDevice();
 showTitle();

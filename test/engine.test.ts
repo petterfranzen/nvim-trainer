@@ -12,7 +12,7 @@ const phase = new Set<AbilityId>(['phase']);
 
 describe('Engine - ability-gated passability', () => {
   describe('hazard (X): zaps whatever lands on it, but jumps sail over it', () => {
-    const def = level(['#######', '#@X..G#', '#######']);
+    const def = level(['#######', '#@X..>#', '#######']);
 
     it('a single-tile step onto a hazard resets the player to the start', () => {
       const e = new Engine(def, none);
@@ -28,7 +28,7 @@ describe('Engine - ability-gated passability', () => {
     });
 
     it('a jump that ends on a hazard resets the player and drops the key', () => {
-      const field = level(['########', '#@K.~X##', '#.....G#', '########']);
+      const field = level(['########', '#@K.~X##', '#.....>#', '########']);
       for (const jump of [(e: Engine) => e.lineEnd(), (e: Engine) => e.wordForward(), (e: Engine) => e.find('X', false, 1)]) {
         const e = new Engine(field, none);
         e.step(1, 0);
@@ -42,7 +42,7 @@ describe('Engine - ability-gated passability', () => {
   });
 
   describe('pit (~): blocks steps, always yields to jumps', () => {
-    const def = level(['#######', '#@~..G#', '#######']);
+    const def = level(['#######', '#@~..>#', '#######']);
 
     it('blocks a step regardless of abilities', () => {
       expect(new Engine(def, none).step(1, 0)).toEqual({ kind: 'blocked' });
@@ -55,7 +55,7 @@ describe('Engine - ability-gated passability', () => {
   });
 
   describe('chasm (C): impassable to everything until Far Jump', () => {
-    const def = level(['#######', '#@C..G#', '#######']);
+    const def = level(['#######', '#@C..>#', '#######']);
 
     it('blocks steps and jumps without the ability', () => {
       const e = new Engine(def, none);
@@ -73,7 +73,7 @@ describe('Engine - ability-gated passability', () => {
   });
 
   describe('phase wall (P): impassable to everything until Phase', () => {
-    const def = level(['#######', '#@P..G#', '#######']);
+    const def = level(['#######', '#@P..>#', '#######']);
 
     it('blocks steps and jumps without the ability', () => {
       const e = new Engine(def, none);
@@ -92,7 +92,7 @@ describe('Engine - ability-gated passability', () => {
 
   describe('win detection', () => {
     it('wins on arriving at the uncovered goal', () => {
-      const e = new Engine(level(['#####', '#@.G#', '#####']), none);
+      const e = new Engine(level(['#####', '#@.>#', '#####']), none);
       expect(e.step(1, 0)).toEqual({ kind: 'moved' });
       expect(e.step(1, 0)).toEqual({ kind: 'won' });
       expect(e.state.won).toBe(true);
@@ -117,12 +117,12 @@ describe('Engine - ability-gated passability', () => {
     });
 
     it('<space>ff warps straight past walls to any in-bounds destination', () => {
-      const e = new Engine(level(['#####', '#@#G#', '#####']), none);
+      const e = new Engine(level(['#####', '#@#>#', '#####']), none);
       expect(e.warp({ x: 3, y: 1 })).toEqual({ kind: 'won' });
     });
 
     it('a warp out of bounds is blocked and leaves the player put', () => {
-      const e = new Engine(level(['#####', '#@.G#', '#####']), none);
+      const e = new Engine(level(['#####', '#@.>#', '#####']), none);
       expect(e.warp({ x: 99, y: 1 })).toEqual({ kind: 'blocked' });
       expect(e.state.player).toEqual({ x: 1, y: 1 });
     });
@@ -131,7 +131,7 @@ describe('Engine - ability-gated passability', () => {
 
 describe('Engine - find motions (f{char}, t{char}, ;)', () => {
   // Two x marks sit at columns 3 and 5 of the open row; the player starts at 1.
-  const two = () => new Engine(level(['##########', '#@.x.x..G#', '##########']), none);
+  const two = () => new Engine(level(['##########', '#@.x.x..>#', '##########']), none);
 
   it('f{char} jumps to the next such character to the right', () => {
     const e = two();
@@ -164,14 +164,14 @@ describe('Engine - find motions (f{char}, t{char}, ;)', () => {
   });
 
   it('hops clean over a hazard, like every other jump', () => {
-    const e = new Engine(level(['#########', '#@.Xx..G#', '#########']), none);
+    const e = new Engine(level(['#########', '#@.Xx..>#', '#########']), none);
     expect(e.find('x', false, 1)).toEqual({ kind: 'moved' });
     expect(e.state.player).toEqual({ x: 4, y: 1 });
   });
 
   it('wins when the find lands on the uncovered goal', () => {
-    const e = new Engine(level(['#######', '#@..G..#', '#######']), none);
-    expect(e.find('G', false, 1)).toEqual({ kind: 'won' });
+    const e = new Engine(level(['#######', '#@..>..#', '#######']), none);
+    expect(e.find('>', false, 1)).toEqual({ kind: 'won' });
     expect(e.state.won).toBe(true);
   });
 
@@ -269,7 +269,7 @@ describe('Engine - find motions (f{char}, t{char}, ;)', () => {
     ['a wall', '#'],
     ['a closed door', 'D'],
   ])('; after a t is stopped by %s right beside the cursor', (_name, barrier) => {
-    const e = new Engine(level(['##########', `#@.x.${barrier}.xG#`, '##########']), none);
+    const e = new Engine(level(['##########', `#@.x.${barrier}.x>#`, '##########']), none);
     expect(e.find('x', true, 1)).toEqual({ kind: 'moved' });
     e.step(1, 0);
     e.step(1, 0); // column 4, with the barrier at column 5
@@ -279,7 +279,7 @@ describe('Engine - find motions (f{char}, t{char}, ;)', () => {
   });
 
   it('; after a t never lands inside a wall right beside the cursor', () => {
-    const e = new Engine(level(['#########', '#@.x.#xG#', '#########']), none);
+    const e = new Engine(level(['#########', '#@.x.#x>#', '#########']), none);
     e.find('x', true, 1);
     e.step(1, 0);
     e.step(1, 0);

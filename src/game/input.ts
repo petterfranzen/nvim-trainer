@@ -197,6 +197,11 @@ export class InputBuffer {
     return n;
   }
 
+  /** True between an f, t, F or T and the character it is waiting for. */
+  get awaitsCharacter(): boolean {
+    return this.pendingFind !== null;
+  }
+
   get displayBuffer(): string {
     const seq = this.pendingFind ?? this.pendingSequence;
     return (this.pendingCount || '') + seq.replace(/ /g, '<space>');

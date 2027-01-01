@@ -1,12 +1,15 @@
 name: CI
 
-# Builds the app, runs the unit tests and invariants, and both headless
-# Playwright playtests on every PR and on main. Actions are pinned to a full
-# commit SHA (the v7 line) so a retagged action cannot change what runs.
+# Builds the app, runs the unit tests and invariants, and the headless
+# Playwright playtests on every PR and on main. On main, the build that passed
+# is then published to GitHub Pages. Actions are pinned to a full commit SHA
+# so a retagged action cannot change what runs.
 on:
   push:
     branches: [main]
   pull_request:
+  # To publish by hand, e.g. right after Pages has been switched on.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -21,7 +24,9 @@ jobs:
     # The job name is the required status check in the "main: PRs only" ruleset.
     name: blackbox
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
+    env:
+      BASE_URL: http://localhost:4173/nvim-trainer/
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -49,21 +54,20 @@ jobs:
       - name: Build
         run: npm run build
 
-      # The playtest scripts drive the running app over HTTP (BASE_URL,
-      # default http://localhost:5173/), so start the dev server the README
-      # documents and wait until it actually answers before the playtests run.
-      - name: Start dev server
+      # The playtests drive the build itself, served from the folder GitHub
+      # Pages uses, so what they pass is exactly what gets published.
+      - name: Serve the build
         run: |
-          nohup npm run dev -- --port 5173 > "$RUNNER_TEMP/dev-server.log" 2>&1 &
+          nohup npm run preview -- --port 4173 --strictPort --base /nvim-trainer/ > "$RUNNER_TEMP/preview.log" 2>&1 &
           for _ in $(seq 1 60); do
-            if curl -sf http://localhost:5173/ > /dev/null; then
-              echo "dev server is up on :5173"
+            if curl -sf "$BASE_URL" > /dev/null; then
+              echo "the build is up on $BASE_URL"
               exit 0
             fi
             sleep 1
           done
-          echo "dev server failed to start within 60s" >&2
-          cat "$RUNNER_TEMP/dev-server.log" >&2
+          echo "the preview server failed to start within 60s" >&2
+          cat "$RUNNER_TEMP/preview.log" >&2
           exit 1
 
       - name: Playtest
@@ -71,3 +75,68 @@ jobs:
 
       - name: Playtest (edge cases)
         run: npm run playtest:edge
+
+      - name: Playtest (by thumb, on three phone sizes)
+        run: npm run playtest:thumb
+
+      - name: Playtest (the maze)
+        run: npm run playtest:maze
+
+      - name: Keep the build for publishing
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: dist
+
+  # Pages is switched on by hand, once: Settings > Pages > Source: GitHub
+  # Actions. Until then this says so and publishing is skipped, not failed.
+  pages-ready:
+    name: Is Pages switched on?
+    needs: blackbox
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pages: read
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - name: Look up the Pages source
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if source=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type 2> error.txt); then
+            :
+          elif grep -q 'HTTP 404' error.txt; then
+            source='off'
+          else
+            cat error.txt >&2
+            exit 1
+          fi
+          if [ "$source" = workflow ]; then
+            echo 'ready=true' >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice title=Not published::Pages source is '$source'. Set Settings > Pages > Source to GitHub Actions, then run this workflow again."
+          fi
+
+  publish:
+    name: Publish to GitHub Pages
+    needs: pages-ready
+    if: needs.pages-ready.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Only this job may publish, and it runs none of the repository's code.
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Publish
+        id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

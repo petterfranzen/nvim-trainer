@@ -41,13 +41,13 @@ function fakeContainer() {
 // One row exercising every tile the ticket names: wall, floor, goal, an
 // unknown tile (falls back to class 'floor'), an 'F' with a fileIcon and one
 // without. Player positions below move over the same row.
-const ROW: Tile[][] = [['#', '.', 'G', 'Z' as unknown as Tile, 'F', 'F']];
+const ROW: Tile[][] = [['#', '.', '>', 'Z' as unknown as Tile, 'F', 'F']];
 const ICONS = new Map([['4,0', 'f1']]);
 
 const CELLS_NO_PLAYER =
   '<div class="cell wall">#</div>' +
   '<div class="cell floor"></div>' +
-  '<div class="cell goal">G</div>' +
+  '<div class="cell goal">&gt;</div>' +
   '<div class="cell floor">Z</div>' +
   '<div class="cell file">f1</div>' +
   '<div class="cell file">F</div>';
@@ -69,7 +69,7 @@ describe('renderGrid characterisation', () => {
     expect(container.innerHTML).toBe(
       '<div class="cell wall">#</div>' +
         '<div class="cell floor player">@</div>' +
-        '<div class="cell goal">G</div>' +
+        '<div class="cell goal">&gt;</div>' +
         '<div class="cell floor">Z</div>' +
         '<div class="cell file">f1</div>' +
         '<div class="cell file">F</div>',
@@ -82,7 +82,7 @@ describe('renderGrid characterisation', () => {
     expect(container.innerHTML).toBe(
       '<div class="cell wall">#</div>' +
         '<div class="cell floor"></div>' +
-        '<div class="cell goal">G</div>' +
+        '<div class="cell goal">&gt;</div>' +
         '<div class="cell floor">Z</div>' +
         '<div class="cell file player">@</div>' +
         '<div class="cell file">F</div>',
@@ -104,7 +104,7 @@ describe.skipIf(!cellHtml)('cellHtml (pure per-cell markup)', () => {
   const cases: Array<[string, Tile, boolean, string | undefined, string]> = [
     ['wall', '#', false, undefined, '<div class="cell wall">#</div>'],
     ['floor . renders empty', '.', false, undefined, '<div class="cell floor"></div>'],
-    ['goal', 'G', false, undefined, '<div class="cell goal">G</div>'],
+    ['goal', '>', false, undefined, '<div class="cell goal">&gt;</div>'],
     ['unknown tile falls back to class floor', 'Z' as unknown as Tile, false, undefined, '<div class="cell floor">Z</div>'],
     ['F with a fileIcon', 'F', false, 'f1', '<div class="cell file">f1</div>'],
     ['F without a fileIcon', 'F', false, undefined, '<div class="cell file">F</div>'],

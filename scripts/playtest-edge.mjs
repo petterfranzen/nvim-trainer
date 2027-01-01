@@ -11,7 +11,7 @@ async function main() {
   const browser = await chromium.launch();
   const page = await browser.newPage();
 
-  await page.goto(BASE_URL);
+  await page.goto(new URL('levels.html', BASE_URL).href);
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await page.click('#start-btn');
@@ -39,7 +39,7 @@ async function main() {
   assert((await page.locator('.moves').textContent()).includes('moves: 0'), 'a find pressed before it is unlocked does not move the player');
 
   console.log('== Mid-game persistence (reload keeps you on the title, not mid-level) ==');
-  for (const k of ['8', 'l', '2', 'j', '8', 'h', '2', 'j', '8', 'l', '2', 'j']) {
+  for (const k of ['l', 'l', 'l', 'j', 'j', 'j', 'h', 'h', 'k']) {
     await page.keyboard.press(k);
   }
   await page.waitForSelector('.overlay-box');
@@ -57,6 +57,38 @@ async function main() {
   await page.waitForSelector('#hud');
   const hudText = await page.locator('#hud .level-name').textContent();
   assert(hudText.includes('Line Endings'), `picking level 2 from the level-select screen opens it (got "${hudText}")`);
+
+  console.log('== Keyboards that are not American ==');
+  const line = () => page.locator('#message').textContent();
+  const moveCount = () => page.locator('.moves').textContent();
+  await page.keyboard.press('Alt+l');
+  await page.keyboard.press('Control+l');
+  assert((await moveCount()).includes('moves: 0'), 'shortcuts of the browser are left alone');
+  await page.keyboard.press('Alt+$');
+  assert((await moveCount()).includes('moves: 1'), '$ counts with Option held, as on a Mac');
+  await page.keyboard.press('0');
+  await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: '$', modifierAltGraph: true, bubbles: true })));
+  assert((await moveCount()).includes('moves: 3'), 'and with AltGr');
+  await page.keyboard.press('ArrowLeft');
+  assert(/^Arrow keys rest here/.test(await line()), 'an arrow key gets an answer');
+  await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'H', modifierCapsLock: true, bubbles: true })));
+  assert(/^Caps Lock is on/.test(await line()), 'and so does Caps Lock');
+  assert((await moveCount()).includes('moves: 3'), 'neither of them moves you');
+  await page.click('.keys-btn');
+  await page.keyboard.press('0');
+  assert(await page.locator('.keypad').isVisible(), 'Keys puts the keys on the screen, and typing leaves them there');
+  await page.click('.pad-key[data-keys="$"]');
+  assert((await moveCount()).includes('moves: 5'), 'they work with a mouse');
+  await page.click('.keys-btn');
+  assert(!(await page.locator('.keypad').isVisible()), 'Keys puts them away again');
+
+  console.log('== The Levels button ==');
+  await page.click('#levels-btn');
+  assert(await page.locator('.level-select').isVisible(), 'Levels goes back to the level list');
+  await page.waitForSelector('.level-btn:focus'); // the start page takes half a second to settle
+  await page.keyboard.press('j');
+  await page.keyboard.press('Enter');
+  assert((await page.locator('.moves').textContent()).includes('moves: 0'), 'Enter opens the next level, and the game left behind hears no keys');
 
   console.log('== <space>ff finder ==');
   // Jump straight to level 9 (index 8) rather than replaying levels 1-8
@@ -170,14 +202,14 @@ async function main() {
   assert((await page.locator('.moves').textContent()).includes('moves: 2'), '; repeats the find as one more move');
 
   // Down the rest of the level with a real keyboard's Shift in the way:
-  // t<Shift>G must find G, not Shift, and stop one tile short of the goal.
+  // t<Shift>> must find >, not Shift, and stop one tile short of the goal.
   for (const k of ['G', ';', 'G']) await page.keyboard.press(k);
   await page.keyboard.press('t');
   await page.keyboard.down('Shift');
-  await page.keyboard.press('G');
+  await page.keyboard.press('>');
   await page.keyboard.up('Shift');
   await page.waitForTimeout(50);
-  assert((await page.locator('.moves').textContent()).includes('moves: 6'), 't with a Shift keydown in front of G finds G, not Shift');
+  assert((await page.locator('.moves').textContent()).includes('moves: 6'), 't with a Shift keydown in front of > finds >, not Shift');
   await page.keyboard.press('l'); // one step on to the goal
   await page.waitForSelector('.overlay-box');
   const findOverlay = await page.locator('.overlay-box').textContent();

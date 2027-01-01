@@ -1,12 +1,18 @@
 # VIM QUEST
 
-An ASCII, browser-based platformer that teaches real Vim motions. You move
-and act on an `@` character across text-mode levels using actual Vim
-keybindings - not arrow keys, not WASD-with-vim-labels. Each level unlocks
-one new command family, gives you a one-line in-level hint, and then
-requires you to use that command to solve the level. Deeper in, two
-permanent upgrades change what those same commands can *do* rather than
-adding new ones to learn - see "Permanent upgrades and backtracking" below.
+An ASCII, browser-based game that teaches real Vim motions. You are an `@`
+in one big maze, and you walk it with actual Vim keys - not arrow keys, not
+WASD-with-vim-labels. New motions lie on the way, right before the place that
+needs them. There are no levels to finish: you walk on, and the maze opens up.
+
+You cannot get stuck in it. From every place you can reach, the keys you have
+by then take you on, and a test proves that for every one of them.
+
+The 19 levels this began as are still there, on their own page: "Play the 19
+levels instead" on the title screen, or `levels.html`.
+
+**Play it: <https://petterfranzen.github.io/nvim-trainer/>** (once Pages is
+switched on, see "Publishing")
 
 ## Why this exists
 
@@ -36,21 +42,30 @@ npm install
 npm run dev
 ```
 
-Open the printed local URL (typically `http://localhost:5173`). Click
-**Start Game** and play with your keyboard.
+Open the printed local URL (typically `http://localhost:5173`). Press
+**Enter the maze** and play with your keyboard.
 
 Other scripts:
 
 ```bash
 npm run build          # production build to dist/
 npm run preview        # preview the production build
+npm run playtest:maze  # walk the whole maze in a browser, on a desktop and four phone sizes
 npm run playtest       # headless Playwright run through all 19 levels
+npm run playtest:thumb # all 19 levels again, by tapping the on-screen keys, on five phone sizes; and nothing is pressed by accident
 npm run playtest:edge  # headless check of locked-command feedback, save/continue, the finder, and backtracking
 npm run invariants     # prove each level's rule: no earlier command can skip it, and the chasm/phase gates hold
+npm run pictures       # redraw the share picture and phone icon in public/
 npm test               # vitest unit tests (no browser needed)
 ```
 
-The playtest scripts need a dev server already running (`npm run dev`) and
+The maze is proven by `npm test`: `test/maze.test.ts` goes through every state
+a player can bring about, with any command and any jump of the map, and checks
+that the end and the start can be reached from all of them. It also proves that
+each new motion is needed where it is taught, and that the par of each area is
+the fewest moves. The game uses the same search for its last hint.
+
+The rest here is about the levels. The playtest scripts need a dev server already running (`npm run dev`) and
 Playwright's Chromium (`npx playwright install chromium`, if not already
 present) - they exist as an automated regression check that every level is
 actually solvable with its intended key sequence, not just a manual
@@ -78,19 +93,73 @@ stopped being solvable. One of the tests is a guard: it fails if any value
 interpolated into an `innerHTML` template is not run through `escapeHtml`
 (`src/game/escape.ts`).
 
+## On a phone
+
+Vim belongs on a real keyboard, and the game says so. But a visitor without
+one can still play: on a touch screen the commands unlocked so far appear as
+keys under the board (`src/game/keypad.ts`). They send the same keydown events
+a keyboard would, so the parser and the rules are the same. The keys follow
+the game: after `f` they are the characters on your row, in the finder they
+are letters, and `123` gives a count. In the maze, `Esc` takes the place of `u`
+while a command is half typed; in the levels it is always there. Hold `h` `j`
+`k` `l` to keep walking. Typing on a real keyboard puts them away.
+
+Tiles never get smaller than 18 px. A board too big for the screen follows the
+player, and can be dragged to look around. A lit edge shows which way it goes
+on, and a hint too long for the screen says "more"; tap it to read on.
+
+The keys act when a finger lands, so the page can change before it lifts.
+`src/stray-clicks.ts` makes sure that whatever appears under the finger is not
+pressed, and the start page ignores presses for half a second after a level.
+
+The glow is dropped on a device that can't keep up (`src/game/pace.ts`).
+
+## On other keyboards
+
+The game takes the character you type, wherever your keyboard has it: `$` with
+AltGr or Option is a `$` (`src/game/typed-key.ts`). Browser shortcuts are left
+alone. Should a key be missing, as on a keyboard without Latin letters, **Keys**
+below the board puts the on-screen keys on a computer too, and typing leaves
+them there.
+
+## Publishing
+
+Every push to `main` that passes CI is published to GitHub Pages: the
+playtests run against the finished build, served from `/nvim-trainer/`, and
+those same files go online. It needs one manual step, once: **Settings >
+Pages > Source: GitHub Actions**. Until then CI stays green, publishing is
+skipped, and the run says why. After switching it on, press **Run workflow**
+on the CI workflow, or just wait for the next push.
+
 ## How to play
 
-- Move with `h` `j` `k` `l`. Not the arrow keys - the game does not listen
-  to them.
-- A brief hint at the top of each level explains what's new.
-- The level-complete cards point out the main differences from real Vim.
-- The legend below the hint always shows every command you've unlocked so
-  far and what it does.
-- Progress (which levels you've completed) is saved to your browser's
-  `localStorage`, so closing the tab is safe.
-- The title screen lists every level you've unlocked, not just the
-  furthest one - pick any of them to replay it, which is how backtracking
-  for a permanent upgrade's secrets actually works (see below).
+- Move with `h` `j` `k` `l`. The arrow keys only get a
+  reminder of these four.
+- Step on a letter that glows to learn that motion. The line under the maze
+  says what it does, until you have used it.
+- If you stand still for a while or keep missing, a hint says where to look,
+  and after that which keys to press.
+- `u` takes back a move. Landing on an `X` or in a pit throws you back to where
+  the motion began; you lose nothing.
+- The map (`M`) shows the areas you have been in, your best and the par for
+  each, and how its motions work in real Vim. Choose an area to go there; that
+  also puts its keys, doors and rubble back.
+- The game is saved where you stand, in your browser's `localStorage`. If you
+  have played the levels, the maze begins where they left off. The levels keep
+  their own progress.
+
+```mermaid
+flowchart LR
+  Walk[Walk the maze] --> New[Find a motion]
+  New --> Need[The next gap needs it]
+  Need --> Walk
+  Walk --> Pause{Stuck?}
+  Pause -- wait --> Hint[Where to look, then which keys]
+  Pause -- u --> Walk
+  Pause -- M --> Map[Go to any area you have been in]
+  Hint --> Walk
+  Map --> Walk
+```
 
 ### Command reference
 
@@ -118,7 +187,8 @@ interpolated into an `innerHTML` template is not run through `escapeHtml`
 
 ### The core mechanic: hazards vs. jumps
 
-Hazard tiles (`X`) send you back to the level's start if you *land* on one,
+Hazard tiles (`X`) send you back (in the maze to where the motion began, in a
+level to its start) if you *land* on one,
 whether you stepped there with `h`/`j`/`k`/`l` or jumped. Every "jump" motion (`0` `$` `gg`
 `G` `w` `b` `e`) moves straight to its destination without occupying the
 tiles in between, so jumps sail over hazards safely. This is a deliberate,
@@ -146,8 +216,8 @@ character has to be somewhere you can see it. If it isn't there (or is on
 the other side of you) you don't move. Counts work as usual (`2fx` is the second `x`),
 and after a find key the very next character you type is always taken as the
 target - even when it's a command key or a digit - with `Esc` to cancel (a
-bare `Shift`, `CapsLock` or arrow keydown is ignored, so `t` then Shift+`G`
-still finds `G`). Levels 18 and 19
+bare `Shift`, `CapsLock` or arrow keydown is ignored, so `t` then Shift+`>`
+still finds `>`). Levels 18 and 19
 lay a few `x`-marked tiles down as the things to aim at; the mark is
 walkable floor, lit up so a find has something visible to land on.
 
@@ -190,14 +260,37 @@ impossible to reach the first time through - nothing points you back to it
 explicitly beyond the level's own hint remembering itself out loud, the
 same way a real metroidvania trusts you to remember a locked door.
 
+## The maze
+
+Twelve areas, and some secrets (`!`) that need a motion from further on:
+
+| Area | Teaches |
+|---|---|
+| The Cell | `h` `j` `k` `l` |
+| The Long Hall | `$` `0` |
+| The Broken Bridge | `w` `e` `b` |
+| The Well | `G` `gg` |
+| The Hall of Marks | `f` |
+| The Cave-in | `dd` `yy` `p` |
+| The Gatehouse | all of it so far |
+| The Counting Floor | numbers, as in `5l` |
+| The Archive | `<space>ff`, Far Jump |
+| The Rift | Far Jump, across the chasms |
+| The Gallery | `t` `;` |
+| The Look Back | `F` `T` `,`, Phase |
+
+It is one map in `src/maze/world.ts`. Old tiles keep their place when it grows,
+so a saved game always fits.
+
 ## Levels
 
-19 levels. The first 9 teach one command family at a time (mixing
+These are at `levels.html`. 19 levels. The first 9 teach one command family at a time (mixing
 previously-learned commands together from level 7 on); levels 10-17 layer
 in the two permanent upgrades above at bigger scale, and levels 18-19
 close the run with the character finds:
 
-1. **First Steps** - `h j k l`. A snaking corridor; pure basic movement.
+1. **First Steps** - `h j k l`. A short corridor that needs all four keys, to the
+   goal: the stairs `>`.
 2. **Line Endings** - `0 $`. A hazard-laced row; `0`/`$` jump clear over
    the hazards that block a step-by-step walk.
 3. **Word Hops** - `w b e`. Floor "words" separated by pits; only word
@@ -259,10 +352,24 @@ close the run with the character finds:
 ## Project structure
 
 ```
-index.html
+index.html              - the maze: page, title and the text shown when a link is shared
+levels.html             - the same for the 19 levels
+public/                 - icons and share picture
 src/
-  main.ts              - app shell, wiring
+  maze/
+    world.ts           - the map, its areas, secrets and hints
+    rules.ts           - what each command does, without any drawing
+    way.ts             - every way through: for the proof and the last hint
+    maze.ts            - a game being played: saving, undo, par, old saves
+    guide.ts           - which hint to show, and when
+    view.ts            - draws the maze and follows you
+    map-screen.ts      - the map
+    main.ts            - title screen and wiring
+    maze.css           - the look of each area
+  main.ts              - the levels: app shell, wiring
   title.ts             - title screen markup
+  stray-clicks.ts      - a tap never presses what appears under it
+  ask-first.ts         - a question before anything is erased
   style.css            - all styling (dark, monospace, terminal-ish)
   game/
     types.ts           - tile vocabulary, level/command/ability types
@@ -274,10 +381,20 @@ src/
     commands.ts          - command/ability metadata used by the HUD legend
     escape.ts            - escapeHtml, used for everything put into innerHTML
     storage.ts           - localStorage progress persistence
-    controller.ts        - glues engine+input+render+storage into a playable level, plus the finder overlay
+    keypad.ts           - the on-screen keys, for touch screens and missing keys
+    typed-key.ts         - the character behind a key press, on any keyboard layout
+    glow.ts             - the afterglow behind a motion and on a finished level
+    pace.ts             - notices a device that cannot keep up with the glow
+    overflow.ts         - notes which way a hint or board goes on out of sight
+    finder.ts           - the <space>ff overlay, used by the maze and the levels
+    controller.ts        - glues engine+input+render+storage into a playable level
 scripts/
+  playtest-maze.mjs      - headless walk through the whole maze, on five screen sizes
   playtest.mjs          - headless end-to-end playtest of all 19 levels
+  playtest-thumb.mjs     - the same solutions, tapped on the on-screen keys at five phone sizes
+  solutions.mjs          - the keys that solve each level, shared by the two above
   playtest-edge.mjs      - headless check of locked commands, save/continue, the finder, and backtracking
+  pictures.mjs           - draws the share picture and the phone icon
   invariants.mjs         - level-rule proofs: no earlier command skips a level, chasm/phase gates hold
 test/                   - vitest unit tests
 ```
@@ -302,9 +419,8 @@ test/                   - vitest unit tests
   would change text in Neovim and `gl` is unmapped, so none of them runs its
   last key as a motion here either. That goes for every operator and every
   key that waits for another one. `Esc` cancels a half-typed command.
-- **No arrow-key fallback and no on-screen buttons.** Intentional, per the
-  brief, but it does mean the game is unplayable without a physical
-  keyboard - no mobile/touch support.
+- **No arrow-key fallback.** Intentional, per the brief. They only say which
+  keys to use. The on-screen keys are the Vim keys too.
 - **Command scope has grown well beyond the original v1 MVP** (`hjkl`,
   `w/b/e`, `0/$`, `gg/G`, `dd`, `yy/p`, the finds `f`/`t`/`;`, plus a
   count-prefix bonus) -
@@ -324,13 +440,11 @@ test/                   - vitest unit tests
   (comma, backslash, ...) - space is just the common convention in most
   modern starter configs (LazyVim, kickstart.nvim). Same
   honest-simplification spirit as the `dd`/`yy`/`p` note above.
-- **The metroidvania backtracking is fairly shallow by design.** Only one
+- **The metroidvania backtracking in the levels is fairly shallow by design.** Only one
   level (10) has content gated behind a later ability, with two secrets
   and no other payoff (no item/collectible tracking, no alternate ending).
   A deeper version would gate real shortcuts or bonus levels behind
   specific ability combinations, not just flavor secrets - a reasonable
   "tier 3" if this direction gets pushed further.
-- **No sound, animation, or particle-effect polish** - level-complete
-  feedback is a text overlay. The brief explicitly allows this for v1, but
-  it's the first place I'd invest more time if visual/audio polish is
-  wanted.
+- **No sound.** The look is what answers you: an afterglow behind each motion,
+  and light of its own for each area.

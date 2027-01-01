@@ -83,11 +83,11 @@ function parseLevel(def: LevelDef): { grid: Tile[][]; start: Point } {
   return { grid, start };
 }
 
-/** Finds the single goal-bearing tile ('G' when open, or 'O' rubble covering it). */
+/** Finds the single goal-bearing tile ('>' when open, or 'O' rubble covering it). */
 function findGoal(grid: Tile[][]): Point {
   for (let y = 0; y < grid.length; y++) {
     for (let x = 0; x < grid[y].length; x++) {
-      if (grid[y][x] === 'G' || grid[y][x] === 'O') return { x, y };
+      if (grid[y][x] === '>' || grid[y][x] === 'O') return { x, y };
     }
   }
   return { x: 0, y: 0 };
@@ -124,7 +124,7 @@ export class Engine {
     return p.y >= 0 && p.y < this.state.grid.length && p.x >= 0 && p.x < this.state.grid[p.y].length;
   }
 
-  private checkWin(): boolean {
+  protected checkWin(): boolean {
     const t = this.tileAt(this.goal);
     const onGoal = this.state.player.x === this.goal.x && this.state.player.y === this.goal.y;
     return onGoal && t !== 'O';
@@ -142,10 +142,15 @@ export class Engine {
     return true;
   }
 
+  /** What a hazard does: a level starts over. */
+  protected zap() {
+    this.reset();
+  }
+
   /** Every move ends here, so a hazard zaps whatever lands on it: only flying over one is safe. */
   private arrive(): ActionResult {
     if (this.tileAt(this.state.player) === 'X') {
-      this.reset();
+      this.zap();
       return { kind: 'zapped' };
     }
     this.state.moves++;

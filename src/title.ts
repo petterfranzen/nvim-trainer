@@ -1,5 +1,24 @@
 import { LEVELS } from './game/levels.ts';
 import { escapeHtml } from './game/escape.ts';
+import { KEYS_NOTE } from './game/keypad.ts';
+
+/** The title, carved in the same # as the dungeon's walls. */
+export const TITLE_ART = [
+  '#...# ### #...#',
+  '#...# .#. ##.##',
+  '#...# .#. #.#.#',
+  '.#.#. .#. #...#',
+  '..#.. ### #...#',
+  '',
+  '.###. #...# ##### .#### #####',
+  '#...# #...# #.... #.... ..#..',
+  '#.#.# #...# ####. .###. ..#..',
+  '#..#. #...# #.... ....# ..#..',
+  '.##.# .###. ##### ####. ..#..',
+]
+  .join('\n')
+  .replaceAll('.', ' ')
+  .replaceAll(/#+/g, '<b>$&</b>');
 
 /** The subset of saved progress the title screen renders. */
 export interface TitleProgress {
@@ -46,35 +65,37 @@ export function titleScreenHtml(progress: TitleProgress): string {
       }).join('')
     : '';
 
-  // The cheat strip is a <pre> block, so its `<space>ff` leader must be
-  // written as escaped text - a raw `<space>` is parsed as an unknown tag
-  // and the browser swallows it, showing a bare `ff` (finding #1).
+  // `<space>ff` must be written as escaped text - a raw `<space>` is parsed as
+  // an unknown tag and the browser swallows it, showing a bare `ff` (finding #1).
   return `
     <div class="title-screen">
-      <pre class="ascii-art">:wq  hjkl  0 \$  gg G  dd  yy p  f t ; F T ,  &lt;space&gt;ff</pre>
-      <h1>VIM QUEST</h1>
-      <p class="subtitle">Learn real Vim motions by escaping an ASCII dungeon.</p>
+      <h1><span class="visually-hidden">VIM QUEST</span><pre class="title-art" aria-hidden="true">${TITLE_ART}</pre></h1>
+      <div class="title-run" aria-hidden="true"><i></i><b>@</b><em>&gt;</em></div>
+      <p class="subtitle">Learn Vim's motions by escaping an ASCII dungeon.</p>
       ${
         hasProgress
-          ? `<div class="level-select">${levelButtons}</div>
-             <button class="btn secondary" id="restart-btn">Start Over</button>`
-          : `<div><button class="btn" id="start-btn" autofocus>Start Game</button></div>`
+          ? `<div class="level-select">${levelButtons}</div>`
+          : `<button class="btn" id="start-btn" autofocus>Start Game</button>`
       }
+      <p class="touch-note">No keyboard? Play with keys on the screen.
+        Vim itself lives on a real one, so come back with it.</p>
+      <p class="keys-note">${KEYS_NOTE}</p>
       <p class="title-progress">${
         hasProgress
           ? `Progress: ${progress.completed.length}/${LEVELS.length} levels complete`
-          : `${LEVELS.length} levels - no keyboard shortcuts skipped, only the real thing.`
+          : `${LEVELS.length} levels, from <kbd>h</kbd> <kbd>j</kbd> <kbd>k</kbd> <kbd>l</kbd> to <kbd>&lt;space&gt;ff</kbd>.`
       }</p>
-      <div class="command-preview">
-        Move with <kbd>h</kbd> <kbd>j</kbd> <kbd>k</kbd> <kbd>l</kbd> - not the arrow keys.
-        New commands unlock one level at a time: word jumps (<kbd>w</kbd> <kbd>b</kbd> <kbd>e</kbd>),
-        line jumps (<kbd>0</kbd> <kbd>$</kbd>), file jumps (<kbd>gg</kbd> <kbd>G</kbd>),
-        two actions (<kbd>dd</kbd>, <kbd>yy</kbd>/<kbd>p</kbd>), character finds
-        (<kbd>f</kbd> <kbd>t</kbd> <kbd>;</kbd>, and <kbd>F</kbd> <kbd>T</kbd> <kbd>,</kbd> to look back), and a fuzzy file finder
-        (<kbd>&lt;space&gt;ff</kbd>). Further in, permanent upgrades change what those
-        same commands can do - once earned, revisit any earlier level to reach what
-        was out of range the first time.
-      </div>
+      <a class="title-link" href="./">Play it as one maze</a>
+      ${
+        hasProgress
+          ? `<button class="btn secondary" id="restart-btn">Start Over</button>
+      <div class="restart-ask" id="restart-ask" role="group" aria-labelledby="restart-text" hidden>
+        <p id="restart-text">Erase your progress and start from level 1?</p>
+        <button class="btn" id="restart-keep">Keep my progress</button>
+        <button class="btn secondary" id="restart-erase">Erase it</button>
+      </div>`
+          : ''
+      }
     </div>
   `;
 }

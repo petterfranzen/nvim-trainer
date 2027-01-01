@@ -1,0 +1,393 @@
+/* The maze. Everything else about its look comes from ../style.css. */
+
+#maze-root {
+  height: 100dvh;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* About 17 tiles across a phone; the rest of the maze is outside the screen. */
+#maze-root .grid {
+  --fit: clamp(22px, min(calc(var(--room-x) / 17), calc(var(--room-y) / 11)), 40px);
+}
+
+/* Darkness on all sides, so the camera can keep you in the middle everywhere. */
+#maze-root .stage {
+  flex: none;
+  margin: 0;
+  border: 0 solid transparent;
+  border-width: calc(var(--room-y) / 2) calc(var(--room-x) / 2);
+}
+
+/* What you have not seen is simply not there yet. */
+.cell.unseen {
+  background: var(--bg);
+}
+
+/* A lamp around you. Where you have been stays readable, but dim. */
+#maze-root .shade {
+  background: radial-gradient(circle at var(--player-x) var(--player-y), #fff, #b4b4b4 7rem, #6a6a6a 17rem);
+}
+
+/* ---------- Each area has a light of its own ---------- */
+
+.area-1.wall {
+  --front: #1a6a78;
+  --deep: #0d3540;
+  background: #061417;
+  color: #55d3e0;
+}
+
+.area-1.floor:not(.player) {
+  background: radial-gradient(circle, #4cc6d6 1px, transparent 1.8px) #0f444d;
+}
+
+.area-2.wall {
+  --front: #6d7019;
+  --deep: #36380d;
+  background: #131406;
+  color: #cfd755;
+}
+
+.area-2.floor:not(.player) {
+  background: radial-gradient(circle, #c2ca4a 1px, transparent 1.8px) #444710;
+}
+
+.area-3.wall {
+  --front: #2b5391;
+  --deep: #15294a;
+  background: #070d18;
+  color: #7fb0ff;
+}
+
+.area-3.floor:not(.player) {
+  background: radial-gradient(circle, #79a8f5 1px, transparent 1.8px) #1a3158;
+}
+
+.area-4.wall {
+  --front: #6a3f92;
+  --deep: #351f4a;
+  background: #100a17;
+  color: #c79bf2;
+}
+
+.area-4.floor:not(.player) {
+  background: radial-gradient(circle, #bd90ea 1px, transparent 1.8px) #3c2454;
+}
+
+/* Lamplight on raw rock. */
+.area-5.wall {
+  --front: #8a5320;
+  --deep: #452a10;
+  background: #160d05;
+  color: #eda55a;
+}
+
+.area-5.floor:not(.player) {
+  background: radial-gradient(circle, #dd9950 1px, transparent 1.8px) #50310f;
+}
+
+/* Cold cut stone. */
+.area-6.wall {
+  --front: #5d6a74;
+  --deep: #2d343a;
+  background: #0c0f11;
+  color: #b9c8d3;
+}
+
+.area-6.floor:not(.player) {
+  background: radial-gradient(circle, #a9bac6 1px, transparent 1.8px) #333d45;
+}
+
+/* Rose quartz, polished by feet. */
+.area-7.wall {
+  --front: #8a3a63;
+  --deep: #451d32;
+  background: #16080f;
+  color: #ee8fbd;
+}
+
+.area-7.floor:not(.player) {
+  background: radial-gradient(circle, #e07dae 1px, transparent 1.8px) #54203b;
+}
+
+/* Old paper. */
+.area-8.wall {
+  --front: #7d6a48;
+  --deep: #3e3524;
+  background: #13100a;
+  color: #e0c898;
+}
+
+.area-8.floor:not(.player) {
+  background: radial-gradient(circle, #d3ba88 1px, transparent 1.8px) #473c27;
+}
+
+/* The far side of the chasm. */
+.area-9.wall {
+  --front: #4343a0;
+  --deep: #212150;
+  background: #0a0a1a;
+  color: #a3a1ff;
+}
+
+.area-9.floor:not(.player) {
+  background: radial-gradient(circle, #9694f2 1px, transparent 1.8px) #28285f;
+}
+
+/* Glass and sea water. */
+.area-10.wall {
+  --front: #1c7560;
+  --deep: #0e3a30;
+  background: #051410;
+  color: #63e0bd;
+}
+
+.area-10.floor:not(.player) {
+  background: radial-gradient(circle, #55cfad 1px, transparent 1.8px) #124a3d;
+}
+
+/* Gold, this close to the way out. */
+.area-11.wall {
+  --front: #86690f;
+  --deep: #433508;
+  background: #161103;
+  color: #f0c545;
+}
+
+.area-11.floor:not(.player) {
+  background: radial-gradient(circle, #e2b63a 1px, transparent 1.8px) #514009;
+}
+
+#maze-root .held {
+  color: var(--hot);
+}
+
+/* ---------- A motion lying on the floor ---------- */
+
+.cell.motion {
+  background: var(--accent);
+  color: var(--bg);
+  border-radius: 22%;
+  box-shadow: 0 0 calc(var(--cell) * 0.7) var(--accent);
+  animation: beckon 1.6s ease-in-out infinite;
+}
+
+@keyframes beckon {
+  50% {
+    box-shadow: 0 0 calc(var(--cell) * 0.2) var(--accent);
+  }
+}
+
+/* The key you just picked up, among the keys on the screen. */
+#maze-root .pad-key.fresh {
+  background: #17713f;
+  color: var(--hot);
+}
+
+#maze-root .pad-key.fresh:active {
+  background: var(--accent);
+  color: var(--bg);
+}
+
+/* ---------- Text ---------- */
+
+.area-name {
+  position: absolute;
+  inset: 0 0 auto;
+  margin: 0;
+  padding: 0.6rem 0 1.6rem;
+  background: linear-gradient(var(--bg) 55%, transparent);
+  text-align: center;
+  font-size: clamp(1.2rem, 5vw, 2rem);
+  font-weight: 700;
+  color: var(--hot);
+  text-shadow: 0 0 0.3em var(--bg), 0 0 0.6em var(--bg), 0 0 1em var(--accent);
+  pointer-events: none;
+  opacity: 0;
+}
+
+.area-name.shown {
+  animation: area-name 2.6s ease-out;
+}
+
+@keyframes area-name {
+  12%,
+  60% {
+    opacity: 1;
+  }
+}
+
+#maze-root .message {
+  min-height: 1.5em;
+  font-size: 1rem;
+  text-align: center;
+}
+
+.touch #maze-root {
+  padding: 6px;
+  gap: 6px;
+}
+
+.touch #maze-root .message {
+  height: 2.8em;
+  font-size: 0.85rem;
+  display: grid;
+  place-items: center;
+}
+
+/* ---------- Map ---------- */
+
+.map {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  background: var(--bg);
+  padding: 16px max(16px, calc(50vw - 34rem));
+  overflow-y: auto;
+  display: grid;
+  grid-template: auto minmax(0, auto) / minmax(0, 1.3fr) minmax(20rem, 1fr);
+  gap: 12px 24px;
+  align-content: start;
+}
+
+.map[hidden] {
+  display: none;
+}
+
+.map-head {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.map h2 {
+  margin: 0;
+  color: var(--accent);
+}
+
+.map-drawing {
+  width: 100%;
+  max-height: calc(100dvh - 100px);
+  object-fit: contain;
+  object-position: top;
+  background: #030604;
+}
+
+.map p {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--dim);
+}
+
+.map ul {
+  list-style: none;
+  margin: 12px 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.map-again {
+  width: 100%;
+  min-height: 44px;
+  margin-bottom: 12px;
+}
+
+.map-area {
+  width: 100%;
+  min-height: 52px;
+  padding: 0.5rem 0.8rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.2rem 0.8rem;
+  font: inherit;
+  text-align: left;
+  color: var(--fg);
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+.map-area:hover {
+  border-color: var(--accent);
+}
+
+.map-name {
+  font-weight: 700;
+}
+
+.map-facts {
+  width: 100%;
+  font-size: 0.8rem;
+  color: var(--dim);
+}
+
+.map kbd {
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--dim);
+}
+
+.map-note {
+  display: grid;
+  gap: 8px;
+}
+
+.map-note h3 {
+  margin: 12px 0 0;
+  font-size: 1rem;
+  color: var(--accent);
+}
+
+.map-note b {
+  color: var(--fg);
+}
+
+.map kbd.have {
+  color: var(--accent);
+}
+
+@media (max-width: 700px) {
+  .map {
+    grid-template: auto auto auto / minmax(0, 1fr);
+  }
+
+  .map-drawing {
+    max-height: 45dvh;
+  }
+}
+
+/* A phone on its side: the maze on the left, the keys on the right. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .touch #maze-root {
+    display: grid;
+    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) 356px;
+  }
+
+  .touch #maze-root .frame {
+    grid-area: 1 / 1 / 3 / 2;
+  }
+
+  .touch #maze-root .bottom {
+    grid-area: 1 / 2;
+    align-self: start;
+  }
+
+  .touch #maze-root .keypad {
+    grid-area: 2 / 2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .area-name.shown,
+  .cell.motion {
+    animation: none;
+  }
+}

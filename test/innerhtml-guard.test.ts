@@ -5,6 +5,7 @@ import { dirname, resolve } from 'node:path';
 
 import { renderGrid } from '../src/game/render.ts';
 import { GameController } from '../src/game/controller.ts';
+import type { Finder } from '../src/game/finder.ts';
 import type { LevelState, Tile } from '../src/game/types.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -15,10 +16,13 @@ function el() {
   return {
     innerHTML: '',
     textContent: '',
-    classList: { add() {}, remove() {}, contains: () => false },
+    classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+    contains: () => false,
+    addEventListener() {},
+    scrollTo() {},
     style: { setProperty() {} },
     dataset: {} as Record<string, string>,
-    querySelector: (sel: string) => getEl(sel),
+    querySelector: (sel: string): ReturnType<typeof el> => getEl(sel),
   };
 }
 const registry = new Map<string, ReturnType<typeof el>>();
@@ -32,6 +36,14 @@ function fakeContainer() {
 }
 
 function stubDom() {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  vi.stubGlobal('requestAnimationFrame', () => 0);
   registry.clear();
   const root = el();
   const store = new Map<string, string>();
@@ -86,9 +98,10 @@ describe('GameController escapes everything it interpolates into innerHTML', () 
     const root = stubDom();
     const controller = new GameController(root as unknown as HTMLElement);
     controller.start(8);
-    (controller as unknown as { enterSearchMode(): void }).enterSearchMode();
+    const { finder } = controller as unknown as { finder: Finder };
+    (controller as unknown as { openFinder(): void }).openFinder();
     for (const ch of '<img src=x onerror=alert(1)>') {
-      (controller as unknown as { handleSearchKey(k: string): void }).handleSearchKey(ch);
+      finder.handleKey(ch);
     }
     const html = getEl('#finder').innerHTML;
     expect(html).toContain('&lt;img');
@@ -110,7 +123,7 @@ describe('source guard: no unescaped data interpolation into innerHTML', () => {
   // interpolates one of these into a template without escapeHtml(), this
   // fails rather than silently reopening the hole the helper was added for.
   const DATA = [
-    'fuzzyQuery',
+    'this.query',
     'm.name',
     'm.icon',
     'c.keys',
@@ -127,7 +140,17 @@ describe('source guard: no unescaped data interpolation into innerHTML', () => {
   // The title-screen markup moved out of src/main.ts into src/title.ts
   // (task #623) so it can be unit-tested without a DOM; that is now the
   // file that interpolates level data into a template.
-  const FILES = ['src/game/render.ts', 'src/game/controller.ts', 'src/title.ts'];
+  const FILES = [
+    'src/game/render.ts',
+    'src/game/controller.ts',
+    'src/game/finder.ts',
+    'src/game/keypad.ts',
+    'src/game/glow.ts',
+    'src/title.ts',
+    'src/maze/view.ts',
+    'src/maze/map-screen.ts',
+    'src/maze/main.ts',
+  ];
 
   for (const rel of FILES) {
     it(`${rel}: every data interpolation is wrapped in escapeHtml()`, () => {
