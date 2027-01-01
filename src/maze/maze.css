@@ -101,6 +101,66 @@
   background: radial-gradient(circle, #a9bac6 1px, transparent 1.8px) #333d45;
 }
 
+/* Rose quartz, polished by feet. */
+.area-7.wall {
+  --front: #8a3a63;
+  --deep: #451d32;
+  background: #16080f;
+  color: #ee8fbd;
+}
+
+.area-7.floor:not(.player) {
+  background: radial-gradient(circle, #e07dae 1px, transparent 1.8px) #54203b;
+}
+
+/* Old paper. */
+.area-8.wall {
+  --front: #7d6a48;
+  --deep: #3e3524;
+  background: #13100a;
+  color: #e0c898;
+}
+
+.area-8.floor:not(.player) {
+  background: radial-gradient(circle, #d3ba88 1px, transparent 1.8px) #473c27;
+}
+
+/* The far side of the chasm. */
+.area-9.wall {
+  --front: #4343a0;
+  --deep: #212150;
+  background: #0a0a1a;
+  color: #a3a1ff;
+}
+
+.area-9.floor:not(.player) {
+  background: radial-gradient(circle, #9694f2 1px, transparent 1.8px) #28285f;
+}
+
+/* Glass and sea water. */
+.area-10.wall {
+  --front: #1c7560;
+  --deep: #0e3a30;
+  background: #051410;
+  color: #63e0bd;
+}
+
+.area-10.floor:not(.player) {
+  background: radial-gradient(circle, #55cfad 1px, transparent 1.8px) #124a3d;
+}
+
+/* Gold, this close to the way out. */
+.area-11.wall {
+  --front: #86690f;
+  --deep: #433508;
+  background: #161103;
+  color: #f0c545;
+}
+
+.area-11.floor:not(.player) {
+  background: radial-gradient(circle, #e2b63a 1px, transparent 1.8px) #514009;
+}
+
 #maze-root .held {
   color: var(--hot);
 }
@@ -275,8 +335,22 @@
   color: var(--dim);
 }
 
-.map kbd.have,
-.map-note kbd {
+.map-note {
+  display: grid;
+  gap: 8px;
+}
+
+.map-note h3 {
+  margin: 12px 0 0;
+  font-size: 1rem;
+  color: var(--accent);
+}
+
+.map-note b {
+  color: var(--fg);
+}
+
+.map kbd.have {
   color: var(--accent);
 }
 

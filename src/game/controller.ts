@@ -6,7 +6,7 @@ import { renderGrid } from './render.ts';
 import { escapeHtml } from './escape.ts';
 import { commandInfo, ALL_COMMANDS, ABILITY_NAMES, ABILITY_SHORT_NAMES } from './commands.ts';
 import { getProgress, markCompleted } from './storage.ts';
-import { fuzzyMatch } from './fuzzy.ts';
+import { Finder } from './finder.ts';
 import { Glow } from './glow.ts';
 import { noteOverflow } from './overflow.ts';
 import { Pace } from './pace.ts';
@@ -49,7 +49,7 @@ export class GameController {
   private glow: Glow;
   private pace = new Pace();
   private overlay: HTMLElement;
-  private finder: HTMLElement;
+  private finder: Finder;
   private keypad: Keypad;
   private resized = new ResizeObserver(() => {
     this.measureRoom();
@@ -59,12 +59,6 @@ export class GameController {
   private keyHandler = (e: KeyboardEvent) => this.onKeyDown(e);
 
   // <space>ff's live search state - see enterSearchMode/renderFinder.
-  // While searchMode is true, onKeyDown routes raw keys here instead of
-  // through InputBuffer, the same way the level-complete overlay already
-  // takes over keydown handling below.
-  private searchMode = false;
-  private fuzzyQuery = '';
-  private fuzzySelected = 0;
   // "x,y" -> icon, rebuilt once per level start (see start()) rather than
   // on every render - it only ever changes when the level itself does.
   private fileIcons = new Map<string, string>();
@@ -100,7 +94,7 @@ export class GameController {
     this.stage = this.root.querySelector('.stage')!;
     this.glow = new Glow(this.root.querySelector('#glow')!);
     this.overlay = this.root.querySelector('#overlay')!;
-    this.finder = this.root.querySelector('#finder')!;
+    this.finder = new Finder(this.root.querySelector('#finder')!);
     this.keypad = new Keypad(this.root.querySelector('#keypad')!, this.root.querySelector('#keypad-note')!);
     this.resized.observe(this.board);
     this.resized.observe(this.hud);
@@ -130,7 +124,7 @@ export class GameController {
     this.fileIcons = new Map((LEVELS[levelIndex].files ?? []).map((f) => [`${f.pos.x},${f.pos.y}`, f.icon]));
     this.glow.reset(this.engine.state.grid[0].length, this.engine.state.grid.length);
     this.overlay.classList.add('hidden');
-    this.exitSearchMode(false);
+    this.finder.close();
     this.setMessage('');
     this.renderLevelInfo();
     this.renderAll();
@@ -172,9 +166,9 @@ export class GameController {
       this.handleOverlayKey(e);
       return;
     }
-    if (this.searchMode) {
+    if (this.finder.isOpen) {
       e.preventDefault();
-      this.handleSearchKey(e.key);
+      this.finder.handleKey(e.key);
       return;
     }
     if (hasModifier(e)) return;
@@ -214,7 +208,7 @@ export class GameController {
 
   private dispatch(id: CommandId, count: number, target?: string) {
     if (id === 'ff') {
-      this.enterSearchMode();
+      this.openFinder();
       return;
     }
     const from = { ...this.engine.state.player };
@@ -243,84 +237,17 @@ export class GameController {
     if (kind !== 'moved' && kind !== 'blocked' && kind !== 'noop' && kind !== 'won') this.glow.mark('ring', to);
   }
 
-  private enterSearchMode() {
-    if ((LEVELS[this.levelIndex].files ?? []).length === 0) return;
-    this.searchMode = true;
-    this.fuzzyQuery = '';
-    this.fuzzySelected = 0;
-    this.finder.classList.remove('hidden');
-    this.renderFinder();
+  private openFinder() {
+    const files = LEVELS[this.levelIndex].files ?? [];
+    if (files.length) this.finder.open(files, ({ pos }) => this.warpTo(pos));
   }
 
-  private exitSearchMode(warp: boolean) {
-    if (warp && this.searchMode) this.warpToSelection();
-    this.searchMode = false;
-    this.fuzzyQuery = '';
-    this.fuzzySelected = 0;
-    this.finder.classList.add('hidden');
-    this.finder.innerHTML = '';
-  }
-
-  private warpToSelection() {
-    const matches = fuzzyMatch(this.fuzzyQuery, LEVELS[this.levelIndex].files ?? []);
-    const target = matches[this.fuzzySelected];
-    if (!target) return;
-    const result = this.engine.warp(target.pos);
+  private warpTo(pos: Point) {
+    const result = this.engine.warp(pos);
     this.renderAll();
     this.glow.mark('ring', this.engine.state.player);
     if (result.kind === 'won') this.onLevelComplete();
     else if (result.kind === 'secret-found') this.setMessage('Secret found!');
-  }
-
-  private searchKeys = new Map<string, () => void>([
-    ['Escape', () => this.exitSearchMode(false)],
-    ['Enter', () => this.exitSearchMode(true)],
-    ['Backspace', () => this.setQuery(this.fuzzyQuery.slice(0, -1))],
-    ['ArrowDown', () => this.moveSelection(1)],
-    ['ArrowUp', () => this.moveSelection(-1)],
-  ]);
-
-  private handleSearchKey(key: string) {
-    const handler = this.searchKeys.get(key);
-    if (handler) {
-      handler();
-      return;
-    }
-    // A single printable character (letters/digits/punctuation/space) -
-    // e.key is the full name ("Shift", "Tab", ...) for anything else, so
-    // length === 1 is a reliable enough filter without an allowlist.
-    if (key.length === 1) this.setQuery(this.fuzzyQuery + key);
-  }
-
-  private setQuery(query: string) {
-    this.fuzzyQuery = query;
-    this.fuzzySelected = 0;
-    this.renderFinder();
-  }
-
-  /** Moves the finder selection by `delta`, wrapping around the match list. */
-  private moveSelection(delta: number) {
-    const count = fuzzyMatch(this.fuzzyQuery, LEVELS[this.levelIndex].files ?? []).length;
-    if (count > 0) this.fuzzySelected = (this.fuzzySelected + delta + count) % count;
-    this.renderFinder();
-  }
-
-  private renderFinder() {
-    const files = LEVELS[this.levelIndex].files ?? [];
-    const matches = fuzzyMatch(this.fuzzyQuery, files);
-    const rows = matches
-      .map(
-        (m, i) => `<div class="finder-item${i === this.fuzzySelected ? ' selected' : ''}"><span class="finder-item-icon">${escapeHtml(m.icon)}</span>${escapeHtml(m.name)}</div>`,
-      )
-      .join('');
-    this.finder.innerHTML = `
-      <div class="finder-box">
-        <div class="finder-title">Find Files</div>
-        <div class="finder-query">&gt; ${escapeHtml(this.fuzzyQuery)}<span class="finder-cursor">_</span></div>
-        <div class="finder-list">${rows || '<div class="finder-empty">no matches</div>'}</div>
-        <div class="finder-hint">Enter to jump &middot; Esc to cancel &middot; &uarr;&darr; to change selection</div>
-      </div>
-    `;
   }
 
   private onLevelComplete() {
@@ -431,7 +358,7 @@ export class GameController {
   private keypadState(): KeypadState {
     const level = LEVELS[this.levelIndex];
     if (!this.overlay.classList.contains('hidden')) return { mode: 'card' };
-    if (this.searchMode) return { mode: 'finder', names: (level.files ?? []).map((f) => f.name) };
+    if (this.finder.isOpen) return { mode: 'finder', names: this.finder.names };
     if (this.input.awaitsCharacter) {
       const { grid, player } = this.engine.state;
       const characters = [...new Set(grid[player.y])].filter((tile) => tile !== '#' && tile !== '.');

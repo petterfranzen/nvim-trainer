@@ -83,6 +83,7 @@ export function titleScreenHtml(progress: TitleProgress): string {
           ? `Progress: ${progress.completed.length}/${LEVELS.length} levels complete`
           : `${LEVELS.length} levels, from <kbd>h</kbd> <kbd>j</kbd> <kbd>k</kbd> <kbd>l</kbd> to <kbd>&lt;space&gt;ff</kbd>.`
       }</p>
+      <a class="title-link" href="./">Play it as one maze</a>
       ${
         hasProgress
           ? `<button class="btn secondary" id="restart-btn">Start Over</button>

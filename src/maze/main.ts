@@ -1,21 +1,26 @@
+import { askFirst } from '../ask-first.ts';
 import '../style.css';
 import './maze.css';
 import { followInputDevice, listenToKeypad } from '../game/keypad.ts';
 import { ignoreStrayClicks } from '../stray-clicks.ts';
 import { TITLE_ART } from '../title.ts';
 import { escapeHtml } from '../game/escape.ts';
-import { Maze, newSave, readSave, type MazeSave } from './maze.ts';
+import { fromLevels, Maze, newSave, readSave, type MazeSave } from './maze.ts';
 import { AREAS, areaAt } from './world.ts';
 import { MazeView } from './view.ts';
 
-/** The trial keeps to itself: the levels' progress has another name. */
 const STORED = 'nvim-trainer-maze:save';
+/** The progress through the 19 levels. Only ever read here: levels.html goes on with it. */
+const LEVELS = 'nvim-trainer:progress';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 
-function load(): MazeSave | null {
+/** Where to go on, and whether that is where the levels left you. */
+function load(): { save: MazeSave; isFromLevels: boolean } | null {
   try {
-    return readSave(localStorage.getItem(STORED));
+    const own = readSave(localStorage.getItem(STORED));
+    const save = own ?? fromLevels(localStorage.getItem(LEVELS));
+    return save && { save, isFromLevels: !own };
   } catch {
     return null;
   }
@@ -30,7 +35,7 @@ function store(save: MazeSave) {
 }
 
 function showTitle() {
-  const save = load();
+  const { save, isFromLevels } = load() ?? {};
   app.innerHTML = `
     <div class="title-screen">
       <h1><span class="visually-hidden">VIM QUEST</span><pre class="title-art" aria-hidden="true">${TITLE_ART}</pre></h1>
@@ -39,33 +44,33 @@ function showTitle() {
       <button class="btn" id="enter">${save ? 'Continue' : 'Enter the maze'}</button>
       ${
         save
-          ? `<p class="title-progress">You are in ${escapeHtml(AREAS[areaAt(save.at)].name)}.</p>
-      <button class="btn secondary" id="restart">Start over</button>
+          ? `<p class="title-progress">${isFromLevels ? 'The levels are one maze now. What you learnt in them takes you to' : 'You are in'} ${escapeHtml(AREAS[areaAt(save.at)].name)}.</p>`
+          : '<p class="touch-note">No keyboard? Play with keys on the screen.</p>'
+      }
+      <a class="title-link" href="levels.html">Play the 19 levels instead</a>
+      ${
+        save
+          ? `<button class="btn secondary" id="restart">Start over</button>
       <div class="restart-ask" id="ask" role="group" aria-labelledby="ask-text" hidden>
         <p id="ask-text">Forget everything you have found and wake up in the Cell?</p>
         <button class="btn" id="keep">Keep it</button>
         <button class="btn secondary" id="forget">Forget it</button>
       </div>`
-          : '<p class="touch-note">No keyboard? Play with keys on the screen.</p>'
+          : ''
       }
     </div>`;
   const button = (id: string) => app.querySelector<HTMLButtonElement>(`#${id}`)!;
   button('enter').addEventListener('click', () => enter(save ?? newSave()));
   button('enter').focus();
   if (!save) return;
-  const ask = (asking: boolean) => {
-    button('restart').hidden = asking;
-    app.querySelector<HTMLElement>('#ask')!.hidden = !asking;
-    button(asking ? 'keep' : 'restart').focus();
-  };
-  button('restart').addEventListener('click', () => ask(true));
-  button('keep').addEventListener('click', () => ask(false));
+  askFirst(button('restart'), app.querySelector<HTMLElement>('#ask')!, button('keep'));
   button('forget').addEventListener('click', () => enter(newSave()));
 }
 
 function enter(save: MazeSave) {
   app.innerHTML = '<main id="maze-root"></main>';
   const root = app.querySelector<HTMLElement>('#maze-root')!;
+  store(save); // starting over counts from here, not from the first move
   const view = new MazeView(root, new Maze(save), store);
   listenToKeypad(root.querySelector<HTMLElement>('#keypad')!);
   view.open();

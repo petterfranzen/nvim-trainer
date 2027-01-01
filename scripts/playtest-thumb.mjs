@@ -92,7 +92,7 @@ async function playthrough(browser, size) {
   const picture = (file) => PICTURES && page.screenshot({ path: `${PICTURES}/${name}-${file}.png` });
   const key = (keys) => page.locator(`.pad-key[data-keys="${keys}"]:visible`);
 
-  await page.goto(BASE_URL);
+  await page.goto(new URL('levels.html', BASE_URL).href);
   assert(await page.locator('.touch-note').isVisible(), 'the start page says a real keyboard is the real way');
   await picture('start');
   await page.tap('#start-btn');
@@ -205,7 +205,7 @@ async function strayTaps(browser, size) {
   const saved = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)).completed.length, PROGRESS_KEY);
   const onStartPage = () => page.locator('.title-screen').isVisible();
   const focusedId = () => page.evaluate(() => document.activeElement.id);
-  await page.goto(BASE_URL);
+  await page.goto(new URL('levels.html', BASE_URL).href);
   await page.evaluate((key) => localStorage.setItem(key, JSON.stringify({ highestUnlocked: 18, completed: [...Array(19).keys()] })), PROGRESS_KEY);
   await page.reload();
 
@@ -279,7 +279,7 @@ async function touchLaptop(browser) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, hasTouch: true });
   for (const at of [0.1, 0.5, 0.9]) {
     const page = await context.newPage();
-    await page.goto(BASE_URL);
+    await page.goto(new URL('levels.html', BASE_URL).href);
     const box = await page.locator('#start-btn').boundingBox();
     await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height * at);
     await page.waitForTimeout(100);

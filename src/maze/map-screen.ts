@@ -1,8 +1,8 @@
 import { escapeHtml } from '../game/escape.ts';
 import type { Maze } from './maze.ts';
-import { AREAS, areaAt, SECRETS } from './world.ts';
+import { AREAS, areaAt, nameOf, SECRETS } from './world.ts';
 
-const COLOURS: Record<string, string> = { '#': '#1f6b3d', X: '#a8483d', '~': '#7a5527', '!': '#ff8ed0', '>': '#effff4', K: '#ffd75f', D: '#5aaee0', O: '#b98a3a' };
+const COLOURS: Record<string, string> = { '#': '#1f6b3d', X: '#a8483d', '~': '#7a5527', '!': '#ff8ed0', '>': '#effff4', K: '#ffd75f', D: '#5aaee0', O: '#b98a3a', C: '#4a3f6b', P: '#5d7a66', F: '#c9a6ff' };
 const FLOOR = '#0f3a20';
 const MOTION = '#6cff9a';
 const YOU = '#effff4';
@@ -38,7 +38,7 @@ export class MapScreen {
       .map(({ area, i }) => {
         const here = SECRETS.filter((at) => inArea(at, i));
         const best = this.maze.save.best[i];
-        const keys = area.teaches.map((id) => `<kbd class="${this.maze.save.owned.includes(id) ? 'have' : ''}">${escapeHtml(id)}</kbd>`);
+        const keys = area.teaches.map((id) => `<kbd class="${this.maze.save.owned.includes(id) ? 'have' : ''}">${escapeHtml(nameOf(id))}</kbd>`);
         const facts = [
           best === null ? `par ${area.par}` : `your best ${best}, par ${area.par}`,
           here.length ? `secrets ${here.filter((at) => seen.includes(at)).length} of ${here.length}` : '',
@@ -48,6 +48,9 @@ export class MapScreen {
           <span class="map-facts">${escapeHtml(facts.filter(Boolean).join('; '))}</span>
         </button></li>`;
       });
+    const notes = areas
+      .filter(({ area, i }) => area.inRealVim && this.maze.save.been.includes(i))
+      .map(({ area }) => `<p><b>${escapeHtml(area.name)}</b> ${escapeHtml(area.inRealVim!)}</p>`);
     this.box.innerHTML = `
       <div class="map-head"><h2 id="map-title">Map</h2><button type="button" class="btn secondary">Close</button></div>
       <canvas class="map-drawing" role="img" aria-label="The part of the maze you have seen"></canvas>
@@ -55,8 +58,7 @@ export class MapScreen {
         <button type="button" class="btn map-again" data-area="${escapeHtml(String(this.maze.area))}">Start this room again</button>
         <p>You keep everything you have found, and <kbd>u</kbd> takes back a move. Choose an area to walk it again from its start. Par is the fewest moves with the motions it has.</p>
         <ul>${rows.join('')}</ul>
-        <p class="map-note"><strong>In real Vim</strong> there are no walls: <kbd>0</kbd> and <kbd>$</kbd> go to the ends of the line,
-          <kbd>gg</kbd> and <kbd>G</kbd> to the first and last line, and a word ends at a space or a sign.</p>
+        ${notes.length ? `<div class="map-note"><h3>In real Vim</h3>${notes.join('')}</div>` : ''}
       </div>`;
     this.box.hidden = false;
     this.draw(this.box.querySelector('canvas')!);
@@ -95,7 +97,7 @@ export class MapScreen {
     grid.forEach((row, y) =>
       row.forEach((tile, x) => {
         if (!this.maze.isSeen({ x, y })) return;
-        const small = 'X~'.includes(tile);
+        const small = 'X~C'.includes(tile);
         if (tile !== '#') fill(x, y, FLOOR);
         if (tile in COLOURS) fill(x, y, COLOURS[tile], small ? 3 : 0);
         if (this.maze.keyAt({ x, y })) fill(x, y, MOTION, 1);

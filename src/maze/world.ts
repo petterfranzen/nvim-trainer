@@ -4,11 +4,13 @@ import type { AbilityId, CommandId, Point, Tile } from '../game/types.ts';
 export type Find = CommandId | AbilityId;
 
 /**
- * The opening of the maze as one map. Tiles follow the rules in
+ * The whole maze as one map. Tiles follow the rules in
  * game/types.ts, and on top of those:
  *
  *   $ 0 w e b G g f   a key on the floor (g is gg): land on it and the motion is yours
  *   d y p             more of them: dd, yy and p
+ *   3 / t ; R T ,     and more: counts, <space>ff, t, ;, F, T and ,
+ *   ^ %               the two powers, Far Jump and Phase
  *   a c s x           marks to aim f at; plain floor otherwise
  *
  * A motion's key lies right before the first place that needs it. Every jump
@@ -16,49 +18,57 @@ export type Find = CommandId | AbilityId;
  * strands you. test/maze.test.ts proves all of this for every position.
  */
 export const MAP = [
-  '#############################################',
-  '#@..#.......#.###############################',
-  '###.#.#####.#.###############################',
-  '#...#.#...#...###############################',
-  '#.###.###.###.###############################',
-  '#.....#.....#.~~!X###########################',
-  '#####.#.###.#.###############################',
-  '#...#.#.#...#.###############################',
-  '#.#.#.#.#.###.###############################',
-  '#.#...#.#.....##############!################',
-  '#X###########$##############.################',
-  '#X###########.XXXX~~XXXX~XXXxXXX~~XXXXX~~XX.#',
-  '#X#########################################0#',
-  '#.XX~~XXXXX~XXXX~~~XXXXXXX~XXXXXX~~XXXX~XXX.#',
-  '#w#########################################X#',
-  '#.~~~.X###!################################X#',
-  '#####e####X################################X#',
-  '#####.~~XX.~~X#############################X#',
-  '##########b################################X#',
-  '#XX~~.X~~~.################################X#',
-  '#####.#####################################X#',
-  '#####.~~~X.~~.X~~.X~~X#.f.XXaXXsXXcX#######X#',
-  '#####C###########G#####X#######.###########X#',
-  '#####.###########.#####X#######.XXaXXcXaX##X#',
-  '#.........#...p.#X##X##X##########.####.###X#',
-  '#.####.##.#.#####X##X##X##########!####.###X#',
-  '#.###..y#...#####X##X##X###############.###X#',
-  '#.#####.#########X##X##X#.XXXXXsXXXXXXX.###X#',
-  '#.###############X##X##X#######.###########X#',
-  '#d.XX~~X~~~XX~~~~X~~X~~X~~~~~~~.###########X#',
-  '#.###############X##X##X###################X#',
-  '#......##########...........................#',
-  '#####X.~~~~~~~~~..##..#..##..##..##..##..##.#',
-  '#################...........................#',
-  '#################.##..#..##..##..##..##..##.#',
-  '#################g..........................#',
-  '########################.####################',
-  '#######################K.XXXXaXXXX~~X..K#####',
-  '#############################D###############',
-  '#############################.###############',
-  '#############################D###############',
-  '#############################>###############',
-  '#############################################',
+  '####################################################################################',
+  '#@..#.......#.######################################################################',
+  '###.#.#####.#.#####XXXXXXXXXXXXXXXXXXXcXXXXXXXXXXXsXXXXXXXXXXXXXXXR...##############',
+  '#...#.#...#...########################.###########!##################.##############',
+  '#.###.###.###.###########X!....X....X....,X##########################.##############',
+  '#.....#.....#.~~!XP>P%.#########.####################################.##############',
+  '#####.#.###.#.#######X.~~~~~~~~...T##################################.##############',
+  '#...#.#.#...#.#######################################################.##############',
+  '#.#.#.#.#.###.################################t......;X......X........X..........!X#',
+  '#.#...#.#.....##############!#################.#####################################',
+  '#X###########$##############.#################....................................##',
+  '#X###########.XXXX~~XXXX~XXXxXXX~~XXXXX~~XX.#####################################.##',
+  '#X#########################################0CCCCCCCCCCCCCCCC!CCCCCCCCCCCCCCCCCCC..##',
+  '#.XX~~XXXXX~XXXX~~~XXXXXXX~XXXXXX~~XXXX~XXX.####################################C###',
+  '#w#########################################X####################################C###',
+  '#.~~~.X###!################################X####################################C###',
+  '#####e####X################################X####################################C###',
+  '#####.~~XX.~~X#############################X####################################C###',
+  '##########b################################X####################################C###',
+  '#XX~~.X~~~.################################X####################################C###',
+  '#####.#####################################X####################################C###',
+  '#####.~~~X.~~.X~~.X~~X#.f.XXaXXsXXcX#######X####################################C###',
+  '#####C###########G#####X#######.###########X####################################C###',
+  '#####.###########.#####X#######.XXaXXcXaX##X####################################C###',
+  '#.........#...p.#X##X##X##########.####.###X####################################C###',
+  '#.####.##.#.#####X##X##X##########!####.###X####################################C###',
+  '#.###..y#...#####X##X##X###############.###X####################################C###',
+  '#.#####.#########X##X##X#.XXXXXsXXXXXXX.###X####################################C###',
+  '#.###############X##X##X#######~###########X####################################C###',
+  '#d.XX~~X~~~XX~~~~X~~X~~X~~~~~~~.###########X####################################C###',
+  '#.###############X##X##X###################X####################################C###',
+  '#......##########...........................####################################C###',
+  '#####X.~~~~~~~~~..##..#..##..##..##..##..##.####################################C###',
+  '#################...........................####################################C###',
+  '#################.##..#..##..##..##..##..##.####################################C###',
+  '#################g..........................####################################C###',
+  '########################.#######################################################C###',
+  '#######################K.XXXXaXXXX~~X..K########################################C###',
+  '#############################D##################################################C###',
+  '#############################.##################################################C###',
+  '#############################D##################################################C###',
+  '#############################.##################################################C###',
+  '#############################.##################################################C###',
+  '#######################X.....3.........X########################################C###',
+  '#####################################.##########################################.###',
+  '#######################X...............X##CCCCCCCC.F!CCCCCCCC#####.CCX.CCCX.CCCX.CX#',
+  '#########################.################CCCCCCCCCCCCCC.F^CC#####.#################',
+  '#######################X~.~.~~.~.~.~~.~X##CCCCCCCCCCCCCCCCCCC##XCC.CCC..XCC..CCCC..#',
+  '#####################################.####CCCCCCCCCCCCCCCCCCC#####################.#',
+  '#####################################......F/CCCC.F.CCCCCC.CCCCCCCCCCCCCCCCCCCCCCC.#',
+  '####################################################################################',
 ] as const;
 
 /** Every letter that is a key on the floor, with what it gives. */
@@ -74,6 +84,15 @@ export const KEY_TILES: Record<string, Find> = {
   d: 'dd',
   y: 'yy',
   p: 'p',
+  '3': 'count',
+  '/': 'ff',
+  '^': 'farjump',
+  t: 't',
+  ';': ';',
+  R: 'F',
+  T: 'T',
+  ',': ',',
+  '%': 'phase',
 };
 /**
  * Rubble, which hides what lies under it until dd. It never blocks the way,
@@ -99,7 +118,23 @@ export const KEY_HINTS: Partial<Record<Find, string>> = {
   dd: 'dd clears the rubble you stand on.',
   yy: 'yy takes the key you stand on.',
   p: 'p opens a door right beside you with the key you hold.',
+  count: 'A number first repeats a motion: 5l is five steps, 3w is three hops.',
+  ff: '<space>ff lists files from places you have been in. Choose one to go there.',
+  farjump: 'Far Jump: every jump now crosses a chasm as if it were a pit.',
+  t: 't and a letter stops right before that letter: tX stops before an X.',
+  ';': '; does your last f, t, F or T again.',
+  F: 'F and a letter jumps back to that letter: Fs goes to the s on your left.',
+  T: 'T and a letter goes back to right behind that letter.',
+  ',': ', does your last f, t, F or T again, the other way.',
+  phase: 'Phase: a crossed wall no longer stops you.',
 };
+
+/** How a key looks on the floor, where it is not simply its own letters. */
+const SYMBOLS: Partial<Record<Find, string>> = { count: '3', ff: '/', farjump: '^', phase: '%' };
+export const symbolOf = (find: Find): string => SYMBOLS[find] ?? find;
+/** What to call it in a sentence. */
+const NAMES: Partial<Record<Find, string>> = { count: 'a number', ff: '<space>ff', farjump: 'Far Jump', phase: 'Phase' };
+export const nameOf = (find: Find): string => NAMES[find] ?? find;
 
 export interface Area {
   name: string;
@@ -108,27 +143,41 @@ export interface Area {
   /** Fewest commands from the entry to the next area, with the keys you first came with and no counts. */
   par: number;
   teaches: Find[];
+  /** Where Vim itself is different. The map says so once you have been here. */
+  inRealVim?: string;
 }
 
 export const AREAS: Area[] = [
   { name: 'The Cell', entry: { x: 1, y: 1 }, par: 34, teaches: ['h', 'j', 'k', 'l'] },
-  { name: 'The Long Hall', entry: { x: 13, y: 11 }, par: 5, teaches: ['$', '0'] },
-  { name: 'The Broken Bridge', entry: { x: 1, y: 14 }, par: 14, teaches: ['w', 'e', 'b'] },
-  { name: 'The Well', entry: { x: 17, y: 22 }, par: 8, teaches: ['G', 'gg'] },
-  { name: 'The Hall of Marks', entry: { x: 23, y: 21 }, par: 10, teaches: ['f'] },
-  { name: 'The Cave-in', entry: { x: 1, y: 29 }, par: 10, teaches: ['dd', 'yy', 'p'] },
+  { name: 'The Long Hall', entry: { x: 13, y: 11 }, par: 5, teaches: ['$', '0'], inRealVim: 'There are no walls to stop you: 0 and $ go to the ends of the line.' },
+  { name: 'The Broken Bridge', entry: { x: 1, y: 14 }, par: 14, teaches: ['w', 'e', 'b'], inRealVim: 'A word is a run of letters, digits and underscores, or a run of punctuation. w, b and e also move across lines.' },
+  { name: 'The Well', entry: { x: 17, y: 22 }, par: 8, teaches: ['G', 'gg'], inRealVim: 'gg goes to the first line of the file and G to the last. With a number, 5G goes to line 5.' },
+  { name: 'The Hall of Marks', entry: { x: 23, y: 21 }, par: 10, teaches: ['f'], inRealVim: 'Nothing blocks f, but it stays on the current line.' },
+  { name: 'The Cave-in', entry: { x: 1, y: 29 }, par: 13, teaches: ['dd', 'yy', 'p'], inRealVim: 'dd deletes the whole line the cursor is on. yy copies the whole line and leaves it in place, and p pastes the copy below the line you are on.' },
   { name: 'The Gatehouse', entry: { x: 24, y: 36 }, par: 12, teaches: [] },
+  { name: 'The Counting Floor', entry: { x: 29, y: 43 }, par: 7, teaches: ['count'], inRealVim: 'A number does not always repeat: 5G goes to line 5.' },
+  { name: 'The Archive', entry: { x: 44, y: 49 }, par: 4, teaches: ['ff', 'farjump'], inRealVim: '<space>ff is not built in. It is a common shortcut for a file-finder plugin such as Telescope, so you have to set it up first. And there is no Far Jump: a file has no walls, pits or chasms to jump over.' },
+  { name: 'The Rift', entry: { x: 82, y: 49 }, par: 7, teaches: [] },
+  { name: 'The Gallery', entry: { x: 81, y: 10 }, par: 6, teaches: ['t', ';'] },
+  { name: 'The Look Back', entry: { x: 69, y: 2 }, par: 10, teaches: ['F', 'T', ',', 'phase'], inRealVim: 'All four finds combine with an operator: dt) deletes up to the next ). There is no Phase. Like Far Jump, it is part of this game.' },
 ];
 
 /** The first of these boxes a tile lies in says which area it belongs to. */
 const BOXES: [area: number, x1: number, y1: number, x2: number, y2: number][] = [
   [0, 0, 0, 17, 10],
+  [11, 18, 0, 69, 3],
+  [11, 18, 4, 44, 8],
   [1, 0, 0, 44, 13],
-  [4, 23, 14, 42, 29],
+  [5, 23, 28, 42, 29],
+  [4, 23, 14, 42, 27],
   [2, 0, 14, 22, 21],
   [5, 0, 22, 16, 35],
   [6, 22, 36, 40, 41],
-  [3, 0, 0, 44, 42],
+  [7, 22, 42, 40, 50],
+  [8, 41, 42, 61, 50],
+  [10, 45, 0, 83, 11],
+  [9, 45, 12, 83, 50],
+  [3, 0, 0, 83, 50],
 ];
 
 export function areaAt({ x, y }: Point): number {
@@ -183,4 +232,9 @@ export const END: Point = (() => {
 })();
 
 /** What <space>ff can jump to. */
-export const FILES: readonly { name: string; icon: string; pos: Point; always?: boolean }[] = [];
+export const FILES: readonly { name: string; icon: string; pos: Point; always?: boolean }[] = [
+  { name: 'dock.ts', icon: '📦', pos: { x: 43, y: 49 } },
+  { name: 'index.ts', icon: '⭐', pos: { x: 50, y: 49 } },
+  { name: 'stacks.ts', icon: '📚', pos: { x: 51, y: 45 } },
+  { name: 'vault.ts', icon: '🔒', pos: { x: 57, y: 46 } },
+];

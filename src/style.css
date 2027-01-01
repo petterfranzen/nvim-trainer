@@ -75,6 +75,14 @@ body {
   background: #1f6b3d;
 }
 
+/* From the maze to the levels and back; tall enough for a thumb. */
+.title-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--dim);
+}
+
 /* One $ across the floor under the title: the whole game in half a second. */
 .title-run {
   position: relative;

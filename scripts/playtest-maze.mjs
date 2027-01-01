@@ -16,7 +16,8 @@ const SIZES = [
   { width: 844, height: 390, touch: true },
 ];
 const WALK = shortestWalk();
-const END = 'This is as far as the maze goes';
+const END = 'The stairs lead out.';
+const KEYS = { ff: 'Space f f' };
 
 function assert(cond, msg) {
   if (!cond) throw new Error('ASSERTION FAILED: ' + msg);
@@ -58,7 +59,7 @@ async function beLost(page, press, tap, picture) {
   const message = () => page.locator('.message').textContent();
   const place = () => page.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem('nvim-trainer-maze:save')).at));
   await page.clock.install();
-  await page.goto(new URL('maze.html', BASE_URL).href);
+  await page.goto(BASE_URL);
   await tap('#enter');
   await press('l');
   await press('h');
@@ -66,6 +67,7 @@ async function beLost(page, press, tap, picture) {
   await press('l');
   await press('u');
   assert(before === (await place()), 'u takes back a move');
+  await page.waitForTimeout(1500); // the camera glides in real time, whatever the clock says
   await page.clock.fastForward(21_000);
   assert(/^Something new lies/.test(await message()), `after a pause the hint says where to look: ${await message()}`);
   await page.clock.fastForward(25_000);
@@ -80,6 +82,44 @@ async function beLost(page, press, tap, picture) {
   assert((await page.locator('.map-area').count()) === 1, 'the map lists only where you have been');
   await tap('.map-again');
   assert(before === (await place()), 'the map starts the room again');
+}
+
+/** Someone with progress from before the maze goes on at the matching place, and keeps that progress. */
+async function comeFromLevels(page, tap, picture) {
+  const old = JSON.stringify({ highestUnlocked: 5, completed: [0, 1, 2, 3, 4] });
+  await page.evaluate((progress) => {
+    localStorage.clear();
+    localStorage.setItem('nvim-trainer:progress', progress);
+  }, old);
+  await page.goto(BASE_URL);
+  const start = await page.locator('.title-progress').textContent();
+  await picture('from-levels');
+  await tap('#enter');
+  const area = await page.locator('.status .moves').textContent();
+  assert(area !== 'The Cell' && start.includes(area), `the levels' progress goes on in ${area}`);
+  assert(old === (await page.evaluate(() => localStorage.getItem('nvim-trainer:progress'))), 'and is still there for the levels');
+  await page.goto(BASE_URL);
+  await tap('.title-link');
+  await page.waitForURL(/levels\.html$/);
+  assert((await page.locator('.level-btn').count()) === 6, 'the 19 levels are one link away, as they were left');
+}
+
+/** Starting over is never an accident, wherever on the button a quick finger lands. */
+async function tapStartOver(page) {
+  const save = () => page.evaluate(() => localStorage.getItem('nvim-trainer-maze:save'));
+  const before = await save();
+  for (const across of [0.1, 0.5, 0.9]) {
+    await page.goto(BASE_URL);
+    await page.locator('#restart').scrollIntoViewIfNeeded();
+    const box = await page.locator('#restart').boundingBox();
+    for (let i = 0; i < 3; i++) await page.touchscreen.tap(box.x + box.width * across, box.y + box.height / 2);
+    await page.waitForTimeout(100);
+    assert((await save()) === before && (await page.locator('#enter').isVisible()), `tapping Start over three times quickly forgets nothing (${across * 100}% across)`);
+  }
+  await page.goto(BASE_URL);
+  await page.locator('#restart').tap();
+  await page.locator('#forget').tap();
+  assert((await page.locator('.status .moves').textContent()) === 'The Cell' && (await save()) !== before, 'and "Forget it" starts over');
 }
 
 const browser = await chromium.launch();
@@ -99,20 +139,28 @@ try {
     const picture = (name) => PICTURES && page.screenshot({ path: `${PICTURES}/${size}-${name}.png` });
     const area = () => page.locator('.status .moves').textContent();
 
-    await page.goto(new URL('maze.html', BASE_URL).href);
+    await page.goto(BASE_URL);
     await picture('start');
     if (touch) await page.locator('#enter').tap();
     else await page.keyboard.press('Enter');
 
     const problems = new Set();
+    let said;
     let last = '';
     for (const [i, [id, count, target]] of WALK.entries()) {
-      if (count > 1) throw new Error('the walk needs no counts yet');
-      await press([...id].join(' '));
-      if (id === 'f') {
-        if (i > WALK.length - 5) await picture('which-character');
-        await press(target);
+      for (const digit of count > 1 ? String(count) : '') {
+        if (touch) await page.locator('[data-digits]').tap();
+        await press(digit);
       }
+      await press(KEYS[id] ?? [...id].join(' '));
+      if (target) await picture(`typing-${id}`);
+      if (id === 'ff') {
+        // Three letters do, as in a real finder.
+        for (const letter of target.slice(0, 3)) await press(letter);
+        for (const problem of await settledProblems(page)) problems.add(problem);
+        await picture('finder');
+        await press('Enter');
+      } else if (target) await press(target);
       if (last !== (last = await area())) {
         await page.waitForTimeout(400);
         await picture(`area-${last.replaceAll(' ', '-')}`);
@@ -122,7 +170,9 @@ try {
         await page.locator('#enter')[touch ? 'tap' : 'click']();
         assert((await area()) === last, `one press goes on where you stood: ${last}`);
       }
-      if (i % 5 === 0) for (const problem of await settledProblems(page)) problems.add(problem);
+      const saying = await page.locator('.message').textContent();
+      if (i % 5 === 0 || said !== saying) for (const problem of await settledProblems(page)) problems.add(problem);
+      said = saying;
     }
     assert((await page.locator('.message').textContent()).startsWith(END), `${WALK.length} commands lead from the first tile to the last`);
     assert(problems.size === 0, `you stay in the middle, and all text and keys fit ${[...problems].join('; ')}`);
@@ -131,7 +181,7 @@ try {
 
     if (touch) await page.locator('#map-btn').tap();
     else await page.keyboard.press('M');
-    assert((await page.locator('.map-area').count()) === 7, 'the map shows all seven areas');
+    assert((await page.locator('.map-area').count()) === 12, 'the map shows all twelve areas');
     await picture('map');
     const before = await page.evaluate(() => localStorage.getItem('nvim-trainer-maze:save'));
     await page.keyboard.press('l');
@@ -143,6 +193,8 @@ try {
     await page.waitForTimeout(400);
     await picture('trail');
     assert(await page.evaluate(() => Object.keys(localStorage).every((key) => key.startsWith('nvim-trainer-maze:'))), "the levels' progress is left alone");
+    if (touch) await tapStartOver(page);
+    await comeFromLevels(page, (selector) => page.locator(selector)[touch ? 'tap' : 'click'](), picture);
     await page.evaluate(() => localStorage.clear());
     await beLost(page, press, (selector) => page.locator(selector)[touch ? 'tap' : 'click'](), picture);
     assert(errors.length === 0, `no errors ${errors.join('; ')}`);

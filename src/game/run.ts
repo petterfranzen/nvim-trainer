@@ -21,7 +21,7 @@ const ENGINE_ACTIONS: Partial<Record<CommandId, (engine: Engine) => ActionResult
 
 /** Commands a count prefix repeats; every other command runs once. */
 export const REPEATABLE = new Set<CommandId>(['h', 'j', 'k', 'l', 'w', 'b', 'e']);
-const MAX_REPEATS = 50;
+export const MAX_REPEATS = 50;
 /** A count is always at least one and never more than the repeat ceiling. */
 export const clampCount = (n: number) => Math.max(1, Math.min(n, MAX_REPEATS));
 /** Results that end a counted repeat early. */

@@ -29,7 +29,7 @@ async function main() {
     if (msg.type() === 'error') consoleErrors.push(msg.text());
   });
 
-  await page.goto(BASE_URL);
+  await page.goto(new URL('levels.html', BASE_URL).href);
   await page.evaluate(() => localStorage.clear());
   await page.reload();
 

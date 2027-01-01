@@ -1,3 +1,4 @@
+import { Finder } from '../game/finder.ts';
 import { Glow } from '../game/glow.ts';
 import { InputBuffer, type ParsedCommand } from '../game/input.ts';
 import { Keypad, type KeypadState } from '../game/keypad.ts';
@@ -8,7 +9,13 @@ import type { CommandId, Point } from '../game/types.ts';
 import { Guide, PAUSES } from './guide.ts';
 import { MapScreen } from './map-screen.ts';
 import type { Maze, MazeEvent, MazeSave } from './maze.ts';
-import { AREAS, areaAt, type Find, MARKS, SECRETS } from './world.ts';
+import { filesFor } from './rules.ts';
+import { AREAS, areaAt, FILES, type Find, MARKS, nameOf, pointKey, SECRETS, symbolOf } from './world.ts';
+
+const ICONS = new Map(FILES.map(({ pos, icon }) => [pointKey(pos), icon]));
+
+/** By now the longest glide of the camera is over. */
+const GLIDE_MS = 1300;
 
 /** The maze on the screen: the part around you, one line of text, and the keys. */
 export class MazeView {
@@ -18,6 +25,7 @@ export class MazeView {
   private pace = new Pace();
   private guide: Guide;
   private pauses: ReturnType<typeof setTimeout>[] = [];
+  private arrival?: ReturnType<typeof setTimeout>;
   /** Said about the last command; gives way to the hint on the next move. */
   private said = '';
 
@@ -32,6 +40,7 @@ export class MazeView {
   private glow: Glow;
   private keypad: Keypad;
   private map: MapScreen;
+  private finder: Finder;
 
   constructor(root: HTMLElement, maze: Maze, store: (save: MazeSave) => void) {
     this.root = root;
@@ -54,6 +63,7 @@ export class MazeView {
       </div>
       <div id="keypad" class="keypad" role="group" aria-label="Keys"></div>
       <p class="visually-hidden" id="keypad-note" role="status"></p>
+      <div class="finder hidden"></div>
       <div class="map" role="dialog" aria-modal="true" aria-labelledby="map-title" hidden></div>`;
     const find = (selector: string) => root.querySelector<HTMLElement>(selector)!;
     this.board = find('.board');
@@ -66,6 +76,7 @@ export class MazeView {
     this.glow = new Glow(find('.glow'));
     this.keypad = new Keypad(find('#keypad'), find('#keypad-note'));
     this.map = new MapScreen(find('.map'), maze, (area) => this.goTo(area));
+    this.finder = new Finder(find('.finder'));
     find('#map-btn').addEventListener('click', () => this.map.open());
     document.addEventListener('keydown', (e) => this.onKeyDown(e));
     new ResizeObserver(() => this.settle()).observe(this.board);
@@ -84,7 +95,7 @@ export class MazeView {
     this.pauses.forEach(clearTimeout);
     this.pauses = PAUSES.map((seconds, i) =>
       setTimeout(() => {
-        if (document.hidden || this.map.isOpen) return this.awaitMove();
+        if (document.hidden || this.map.isOpen || this.finder.isOpen) return this.awaitMove();
         this.guide.pause(i + 1);
         this.said = '';
         this.renderStatus();
@@ -99,6 +110,12 @@ export class MazeView {
       return;
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (this.finder.isOpen) {
+      e.preventDefault();
+      this.finder.handleKey(e.key);
+      this.renderKeypad();
+      return;
+    }
     if ((e.key === 'Enter' || e.key === ' ') && e.target instanceof HTMLButtonElement) return;
     if (e.key === ' ') e.preventDefault(); // it would scroll the board
     // M is free to open the map, but not in the middle of a command such as fM.
@@ -112,7 +129,10 @@ export class MazeView {
       return;
     }
     const command = this.input.handleKey(e.key);
-    if (command) this.run(command);
+    if (command?.id === 'ff' && this.maze.save.owned.includes('ff')) {
+      e.preventDefault();
+      this.finder.open(filesFor(this.maze.here), ({ name }) => this.run({ id: 'ff', count: 1, target: name }));
+    } else if (command) this.run(command);
     this.renderStatus();
     this.renderKeypad();
   }
@@ -123,8 +143,9 @@ export class MazeView {
     this.guide.after(event);
     this.say(id, event);
     this.render();
-    this.light(from, event);
-    if (event.area !== undefined) this.announceArea();
+    this.light(from, event, id === 'ff');
+    if (event.end) this.announce('You are out');
+    else if (event.area !== undefined) this.announceArea();
     this.store(this.maze.save);
   }
 
@@ -150,25 +171,30 @@ export class MazeView {
     // From here on the hint has something better to say.
     const first = this.guide.level === 0;
     if (first && event.kind === 'blocked' && this.maze.isAtDoor) this.said = this.maze.holdsKey ? 'A locked door, and you hold a key.' : 'A locked door. There must be a key.';
-    if (first && event.kind === 'locked') this.said = `You have not found ${id} yet.`;
+    if (first && event.kind === 'locked') this.said = `You have not found ${nameOf(id)} yet.`;
     if (first && event.kind === 'thrown') this.said = 'Thrown back: you can fly over that, but not land on it.';
     if (event.secret) this.said = `A secret! ${this.maze.save.secrets.length} of ${SECRETS.length}.`;
-    if (event.end) this.said = 'This is as far as the maze goes for now. The map takes you back to any part of it.';
+    if (event.end) this.said = `The stairs lead out. You found ${this.maze.save.secrets.length} of ${SECRETS.length} secrets; the map takes you back.`;
   }
 
-  private light(from: Point, event: MazeEvent) {
+  /** `warped`: you were simply there, and crossed nothing. */
+  private light(from: Point, event: MazeEvent, warped = false) {
     const to = this.maze.player;
     if (event.kind === 'thrown') this.glow.mark('zap', to);
     else if (event.kind !== 'moved') this.glow.mark('bump', to);
     else {
-      this.glow.trail(from, to);
+      if (!warped) this.glow.trail(from, to);
       if (this.maze.grid[from.y][from.x] === '.') this.glow.ghost(from);
-      if (event.found || event.secret || event.end) this.glow.mark('ring', to);
+      if (warped || event.found || event.secret || event.end) this.glow.mark('ring', to);
     }
   }
 
   private announceArea() {
-    this.areaName.textContent = AREAS[this.maze.area].name;
+    this.announce(AREAS[this.maze.area].name);
+  }
+
+  private announce(text: string) {
+    this.areaName.textContent = text;
     this.areaName.classList.remove('shown');
     void this.areaName.offsetWidth; // starts the animation over
     this.areaName.classList.add('shown');
@@ -186,6 +212,9 @@ export class MazeView {
     this.renderStatus();
     this.renderKeypad();
     this.follow('auto');
+    // A glide turned around as it starts can stop a few pixels off, without the browser noticing.
+    clearTimeout(this.arrival);
+    this.arrival = setTimeout(() => this.follow('instant'), GLIDE_MS);
     this.pace.measure(() => this.root.classList.add('calm'));
   }
 
@@ -194,9 +223,9 @@ export class MazeView {
     const { player, grid } = this.maze;
     const area = `<div class="area-${areaAt(at)} `;
     const key = this.maze.keyAt(at);
-    if (key) return `${area}cell motion">${escapeHtml(key)}</div>`;
+    if (key) return `${area}cell motion">${escapeHtml(symbolOf(key))}</div>`;
     const tile = grid[at.y][at.x];
-    const html = cellHtml(tile, at.x === player.x && at.y === player.y, undefined).replace('<div class="', area);
+    const html = cellHtml(tile, at.x === player.x && at.y === player.y, ICONS.get(pointKey(at))).replace('<div class="', area);
     return MARKS.includes(tile) ? html.replace('floor', 'marker') : html;
   }
 
@@ -215,23 +244,42 @@ export class MazeView {
 
   private keypadState(): KeypadState {
     const { owned, unused } = this.maze.save;
+    if (this.finder.isOpen) return { mode: 'finder', names: this.finder.names };
     if (this.input.awaitsCharacter) return { mode: 'target', characters: this.charactersAhead() };
-    const commands = (finds: Find[]) => finds.filter((find): find is CommandId => find !== 'farjump' && find !== 'phase');
+    const commands = (finds: Find[]) => finds.filter((find): find is CommandId => find !== 'farjump' && find !== 'phase' && find !== 'count');
     const next = this.guide.next;
+    const digit = next ? this.nextDigit(next[1]) : unused.includes('count') ? '' : undefined;
     return {
       mode: 'commands',
       unlocked: new Set(commands(owned)),
-      fresh: next ? [next[0]] : commands(unused),
+      fresh: !next ? commands(unused) : digit ? [] : [next[0]],
+      digit,
       undo: this.input.displayBuffer === '',
     };
   }
 
-  /** What a find could land on: everything to the right, up to the wall. */
+  /** The digit to press next for the count in the hint. */
+  private nextDigit(count: number): string | undefined {
+    const typed = this.input.displayBuffer;
+    const wanted = count > 1 ? String(count) : '';
+    return wanted.startsWith(typed) ? wanted[typed.length] : undefined;
+  }
+
+  /** What the find being typed could aim at: everything that way, up to what stops it. */
   private charactersAhead(): string[] {
     const { player, grid } = this.maze;
-    const ahead = grid[player.y].slice(player.x + 1);
-    const wall = ahead.findIndex((tile) => tile === '#');
-    return [...new Set(ahead.slice(0, wall))].filter((tile) => !'.X~'.includes(tile));
+    const { owned } = this.maze.save;
+    const find = this.input.displayBuffer.at(-1)!;
+    const isBack = find === 'F' || find === 'T';
+    const row = grid[player.y];
+    const ahead = isBack ? row.slice(0, player.x).reverse() : row.slice(player.x + 1);
+    const stops = `#D${owned.includes('farjump') ? '' : 'C'}${owned.includes('phase') ? '' : 'P'}`;
+    const end = ahead.findIndex((tile) => stops.includes(tile));
+    // t and T stop beside their target, so for them an X will do.
+    const useless = find === 'f' || find === 'F' ? '.~CX' : '.~C';
+    const characters = ahead.slice(0, end).filter((tile) => !useless.includes(tile)) as string[];
+    const [hinted, , target] = this.guide.next ?? [];
+    return [...new Set(hinted === find && target ? [target, ...characters] : characters)];
   }
 
   /** The camera: keeps you in the middle. */

@@ -1,3 +1,4 @@
+import { askFirst } from './ask-first.ts';
 import './style.css';
 import { GameController, getInitialLevel } from './game/controller.ts';
 import { getProgress, resetProgress } from './game/storage.ts';
@@ -49,26 +50,10 @@ function showTitle() {
   });
 }
 
-/** Start Over asks first; nothing is erased without a second, separate answer. */
 function listenToStartOver() {
   const start = app.querySelector<HTMLButtonElement>('#restart-btn');
   if (!start) return;
-  const question = app.querySelector<HTMLElement>('#restart-ask')!;
-  const keep = app.querySelector<HTMLButtonElement>('#restart-keep')!;
-  const ask = (asking: boolean) => {
-    start.hidden = asking;
-    question.hidden = !asking;
-    (asking ? keep : start).focus();
-  };
-  start.addEventListener('click', () => ask(true));
-  keep.addEventListener('click', () => ask(false));
-  // The second click of a double click lands beside the answers: keep the focus.
-  question.addEventListener('mousedown', (e) => {
-    if (e.target === question) e.preventDefault();
-  });
-  question.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') ask(false);
-  });
+  askFirst(start, app.querySelector<HTMLElement>('#restart-ask')!, app.querySelector<HTMLButtonElement>('#restart-keep')!);
   app.querySelector('#restart-erase')!.addEventListener('click', () => {
     resetProgress();
     startGame(0);

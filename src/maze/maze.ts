@@ -40,9 +40,11 @@ export type MazeEvent = {
   area?: number;
 };
 
-/** The first trial was this wide, and did not write it down. */
-const FIRST_COLS = 45;
+/** The first trial was this wide, and did not write it down; the second was too, and did. */
+const TRIAL_COLS = 45;
+/** The areas that ended the two trials. They end elsewhere now, so a score from back then says nothing. */
 const FIRST_LAST = 4;
+const SECOND_LAST = 6;
 const REMEMBERED_MOVES = 500;
 
 export function newSave(): MazeSave {
@@ -82,6 +84,14 @@ function keep(save: MazeSave, spot: Spot) {
   save.held = spot.held < 0 ? null : pointKey(THINGS[spot.held]);
 }
 
+/** The powers it takes to come from one spot to the other, which lie on one row or column. */
+function powersUsed(from: Spot, to: Spot): Find[] {
+  const crossed = new Set<string>();
+  const [dx, dy] = [Math.sign(to.x - from.x), Math.sign(to.y - from.y)];
+  for (let { x, y } = from; x !== to.x || y !== to.y; ) crossed.add(GRID[(y += dy)][(x += dx)]);
+  return [...(crossed.has('C') ? ['farjump' as const] : []), ...(crossed.has('P') ? ['phase' as const] : [])];
+}
+
 /**
  * Walks the maze by rules.ts and adds what never changes where you can go:
  * secrets, what you have seen, the score of each area, and an undo.
@@ -91,7 +101,7 @@ export class Maze {
   /** The tiles as they are now; a secret you have found is floor. */
   grid: Tile[][] = [];
   private spot: Spot;
-  private lastFind: LastFind = null;
+  lastFind: LastFind = null;
   /**
    * Where you were before each move since you last found something or came
    * somewhere new. Undo stops there, so it never takes anything from you.
@@ -143,12 +153,18 @@ export class Maze {
       this.lastFind = result.lastFind;
       if (result.kind === 'blocked') break;
       event.kind = result.kind;
-      if (this.save.run) this.save.run.moves++;
+      // With a number in front it is still one command.
+      if (this.save.run && i === 0) this.save.run.moves++;
       if (result.kind === 'thrown') break;
       this.arrive(result.spot, event);
       event.found ??= result.found;
     }
-    if (event.kind === 'moved') this.save.unused = this.save.unused.filter((key) => key !== id);
+    if (event.kind === 'moved') {
+      const used: Find[] = [id];
+      if (count > 1) used.push('count');
+      if (id !== 'ff') used.push(...powersUsed(before.spot, this.spot));
+      this.save.unused = this.save.unused.filter((find) => !used.includes(find));
+    }
     if (areaAt(before.spot) !== this.area) event.area = this.area;
     this.remember(before);
     return event;
@@ -191,6 +207,8 @@ export class Maze {
       event.secret = true;
     }
     event.end = GRID[spot.y][spot.x] === '>';
+    // The reward for getting out: the whole map, with every secret you walked past.
+    if (event.end) this.save.seen = '1'.repeat(COLS * ROWS);
     this.look();
     this.noteCrossing(event.end);
   }
@@ -242,22 +260,24 @@ export function readSave(raw: string | null): MazeSave | null {
     const old = JSON.parse(raw ?? 'null') as MazeSave | null;
     if (!old || !Number.isInteger(old.at?.x) || !Number.isInteger(old.at?.y) || typeof old.seen !== 'string') return null;
     const tile = GRID[old.at.y]?.[old.at.x] ?? '#';
-    if ('#X~CPD'.includes(tile)) return null;
+    if (tile === '#') return null;
+    // The maze has been rebuilt where you stood: the start of that area is close by.
+    const at = 'X~CPD'.includes(tile) ? AREAS[areaAt(old.at)].entry : old.at;
     const pick = <T>(list: T[] | undefined, allowed: readonly T[]) => [...new Set(list ?? [])].filter((item) => allowed.includes(item));
     const owned = pick([...FIRST_KEYS, ...old.owned], [...FIRST_KEYS, ...FINDS]);
     const numbers = AREAS.map((_, i) => i);
     const best = numbers.map((i) => (Number.isInteger(old.best[i]) ? old.best[i] : null));
     // The first trial did not note where you had been, but you have been where you learnt something.
     const been = old.been ?? numbers.filter((i) => best[i] !== null || AREAS[i].teaches.some((id) => owned.includes(id)));
-    // Its last area ended elsewhere, so that score says nothing now.
     if (!old.cols) best[FIRST_LAST] = null;
+    if ((old.cols ?? TRIAL_COLS) === TRIAL_COLS) best[SECOND_LAST] = null;
     const gone = pick(old.gone, THINGS.map(pointKey));
     const save: MazeSave = {
-      at: { x: old.at.x, y: old.at.y },
+      at: { x: at.x, y: at.y },
       owned,
       unused: pick(old.unused, owned),
       secrets: pick(old.secrets, SECRETS),
-      seen: widen(old.seen, old.cols ?? FIRST_COLS),
+      seen: widen(old.seen, old.cols ?? TRIAL_COLS),
       cols: COLS,
       been: pick([...been, areaAt(old.at)], numbers),
       gone,
@@ -270,6 +290,40 @@ export function readSave(raw: string | null): MazeSave | null {
       keep(save, goTo(spotOf(save), area));
       save.run = { area, moves: 0 };
     }
+    return save;
+  } catch {
+    return null;
+  }
+}
+
+/** Where the maze goes on from the levels: how many of them were done, and the area that comes next. */
+const AFTER_LEVELS: [done: number, area: number][] = [[18, 11], [17, 10], [11, 9], [9, 8], [4, 4], [3, 3], [2, 2], [1, 1]];
+const LEVELS_THERE_WERE = 19;
+/** What the levels taught before the maze does. */
+const LEVEL_TAUGHT: [done: number, finds: Find[]][] = [[5, ['dd']], [6, ['yy', 'p']]];
+/** What they never taught by then comes along unused, so that its hint shows: the done level that did teach it. */
+const TAUGHT_LATER: [done: number, find: Find][] = [[17, 'count'], [18, 'f'], [18, 't'], [18, ';']];
+
+/**
+ * For whoever played the 19 levels: the start of the area that comes after
+ * them, with every motion from before it. Phase stays where it lies, for it is
+ * the way out of the maze. The levels' own progress is only read.
+ */
+export function fromLevels(raw: string | null): MazeSave | null {
+  try {
+    const { completed = [], highestUnlocked = 0 } = JSON.parse(raw ?? '{}') as { completed?: unknown[]; highestUnlocked?: unknown };
+    const isLevel = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0 && (n as number) < LEVELS_THERE_WERE;
+    const done = Math.max(isLevel(highestUnlocked) ? highestUnlocked : 0, ...completed.filter(isLevel).map((level) => level + 1));
+    const area = AFTER_LEVELS.find(([levels]) => done >= levels)?.[1];
+    if (area === undefined) return null;
+    const save = newSave();
+    const before = AREAS.slice(0, area).flatMap(({ teaches }) => teaches);
+    save.at = { ...AREAS[area].entry };
+    save.owned = [...new Set([...before, ...LEVEL_TAUGHT.filter(([levels]) => done >= levels).flatMap(([, finds]) => finds)])];
+    save.unused = TAUGHT_LATER.filter(([levels, find]) => done < levels && save.owned.includes(find)).map(([, find]) => find);
+    save.been = AREAS.map((_, i) => i).slice(0, area + 1);
+    save.best = AREAS.map(() => null);
+    save.run = { area, moves: 0 };
     return save;
   } catch {
     return null;

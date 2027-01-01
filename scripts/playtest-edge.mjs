@@ -11,7 +11,7 @@ async function main() {
   const browser = await chromium.launch();
   const page = await browser.newPage();
 
-  await page.goto(BASE_URL);
+  await page.goto(new URL('levels.html', BASE_URL).href);
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await page.click('#start-btn');
