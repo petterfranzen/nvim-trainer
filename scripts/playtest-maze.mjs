@@ -168,6 +168,14 @@ async function oddKeyboard(page, picture) {
   assert(problems.length === 0, `everything fits beside them ${problems.join('; ')}`);
   await page.click('.keys-btn');
   assert(!(await page.locator('#keypad').isVisible()), 'Keys puts them away again');
+
+  await page.locator('.keys-btn').focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Space');
+  assert(await page.locator('#keypad').isVisible(), 'chosen with Enter they stay too, and the next space is for the game');
+  assert((await page.locator('.status .buffer').textContent()).trim() !== '', 'which starts <space>ff with it');
+  await page.keyboard.press('Escape');
+  await page.click('.keys-btn');
 }
 
 /** The maze open twice: whoever plays last keeps what they found. */

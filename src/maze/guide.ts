@@ -92,9 +92,9 @@ export class Guide {
     const about = this.maze.save.unused.at(-1);
     if (!about) return this.sign;
     if (FIRST_KEYS.some((id) => id === about)) return FIRST_HINT;
-    if (about === 'p' && !this.maze.holdsKey) return 'p opens a door, once you hold a key: stand on a K and press yy.';
+    if (about === 'p' && !this.maze.holdsKey) return 'p opens a door. First press yy on a K, in the Gatehouse below the Well.';
     const isWhereItLay = KEYS.get(pointKey(this.maze.player)) === about;
-    return KEY_HINTS[about]! + (about === '0' && isWhereItLay ? ' Try it one row down.' : '');
+    return KEY_HINTS[about]! + ((about === '0' || about === '$') && isWhereItLay ? ' Try it one row down.' : '');
   }
 
   /** Whether the line is about a key that some keyboards do not have. */

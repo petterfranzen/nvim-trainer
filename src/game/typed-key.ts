@@ -36,6 +36,8 @@ function isShortcut(e: KeyPress): boolean {
 export function keyAdvice(e: KeyPress): string {
   if (e.key.startsWith('Arrow')) return 'Arrow keys rest here. Move with h, j, k and l.';
   if (e.key.length !== 1 || !/\p{L}/u.test(e.key)) return '';
-  if (!/\p{Script=Latin}/u.test(e.key)) return 'Switch your keyboard to Latin letters, or choose Keys below.';
+  // Option types π, µ and Ω on any Mac, and AltGr µ on many others: no other alphabet.
+  const isSymbol = e.altKey || e.getModifierState?.('AltGraph');
+  if (!/\p{Script=Latin}/u.test(e.key)) return isSymbol ? '' : 'Switch your keyboard to Latin letters, or choose Keys below.';
   return e.getModifierState?.('CapsLock') ? 'Caps Lock is on, and big letters are other keys. Turn it off.' : '';
 }
