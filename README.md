@@ -11,8 +11,8 @@ by then take you on, and a test proves that for every one of them.
 The 19 levels this began as are still there, on their own page: "Play the 19
 levels instead" on the title screen, or `levels.html`.
 
-**Play it: <https://petterfranzen.github.io/nvim-trainer/>** (once Pages is
-switched on, see "Publishing")
+**Play it: <https://games.marblehouse.tech/vim-quest/>** (once it is in the games
+site, see "Publishing")
 
 ## Why this exists
 
@@ -55,6 +55,7 @@ npm run playtest       # headless Playwright run through all 19 levels
 npm run playtest:thumb # all 19 levels again, by tapping the on-screen keys, on five phone sizes; and nothing is pressed by accident
 npm run playtest:edge  # headless check of locked-command feedback, save/continue, the finder, and backtracking
 npm run invariants     # prove each level's rule: no earlier command can skip it, and the chasm/phase gates hold
+npm run check:site     # check the build in its folder: both pages load and play under the games site's headers
 npm run pictures       # redraw the share picture and phone icon in public/
 npm test               # vitest unit tests (no browser needed)
 ```
@@ -124,12 +125,35 @@ them there.
 
 ## Publishing
 
-Every push to `main` that passes CI is published to GitHub Pages: the
-playtests run against the finished build, served from `/nvim-trainer/`, and
-those same files go online. It needs one manual step, once: **Settings >
-Pages > Source: GitHub Actions**. Until then CI stays green, publishing is
-skipped, and the run says why. After switching it on, press **Run workflow**
-on the CI workflow, or just wait for the next push.
+The game is a folder in the games site, at `/vim-quest/`. That address is set in
+one place, `.env`. This makes the folder, from a clean checkout:
+
+```bash
+npm ci && npm run build   # the finished folder is dist/
+git rev-parse HEAD        # the commit it came from
+```
+
+```mermaid
+flowchart LR
+  A[a commit on main, CI green] --> B[npm ci, npm run build] --> C[dist/] --> D[copied to the games site, with the commit] --> E[games.marblehouse.tech/vim-quest/]
+```
+
+The same commit gives the same files every time. Nothing goes out by itself: a
+merge here is live once the games site has taken the new folder.
+
+CI plays the build in that folder and with that site's headers, which
+`vite.config.ts` repeats. To do the same at home:
+
+```bash
+npm run preview -- --base /vim-quest/
+BASE_URL=http://localhost:4173/vim-quest/ npm run check:site
+```
+
+- All paths are relative, so the folder works under any name. Only the sharing
+  picture and the links for search engines name the full address.
+- All games share one address, and so one `localStorage`. Names of saves here
+  start with `vim-quest.`: `vim-quest.maze` and `vim-quest.levels`.
+- That site refuses inline scripts, so don't put one in the HTML.
 
 ## How to play
 
@@ -354,6 +378,7 @@ close the run with the character finds:
 ```
 index.html              - the maze: page, title and the text shown when a link is shared
 levels.html             - the same for the 19 levels
+.env                    - the address of the game
 public/                 - icons and share picture
 docs/portfolio.webp     - a picture of the maze for elsewhere; not part of the site
 src/
@@ -395,9 +420,11 @@ scripts/
   playtest-thumb.mjs     - the same solutions, tapped on the on-screen keys at five phone sizes
   solutions.mjs          - the keys that solve each level, shared by the two above
   playtest-edge.mjs      - headless check of locked commands, save/continue, the finder, and backtracking
+  check-site.mjs         - checks the build in its folder, under the games site's headers
   pictures.mjs           - draws the share picture and the phone icon
   invariants.mjs         - level-rule proofs: no earlier command skips a level, chasm/phase gates hold
 test/                   - vitest unit tests
+docs/maze.webp          - the maze alone, without title or keys, for the portfolio; not part of the site
 ```
 
 ## Design decisions worth a second opinion

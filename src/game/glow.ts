@@ -83,8 +83,10 @@ export class Glow {
     this.layer.innerHTML = this.lit
       .map(({ x, y, kind, born }) => {
         const place = `left:${(x / this.cols) * 100}%;top:${(y / this.rows) * 100}%;width:${100 / this.cols}%;height:${100 / this.rows}%`;
-        return `<i class="${escapeHtml(kind)}" style="${place};animation-delay:${Math.round(born - now)}ms"></i>`;
+        return `<i class="${escapeHtml(kind)}" data-style="${place};animation-delay:${Math.round(born - now)}ms"></i>`;
       })
       .join('');
+    // The site's security policy refuses style attributes in HTML, but not styles set here.
+    for (const tile of this.layer.children as HTMLCollectionOf<HTMLElement>) tile.style.cssText = tile.dataset.style!;
   }
 }

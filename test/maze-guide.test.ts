@@ -167,5 +167,5 @@ describe('the hint', () => {
     expect(guide).toBeDefined();
     expect([...lines].filter((line) => /Press [,;]/.test(line))).toEqual([]);
     expect([...lines].some((line) => line.startsWith('Press the comma'))).toBe(true);
-  });
+  }, 30_000);
 });

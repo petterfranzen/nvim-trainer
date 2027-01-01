@@ -14,6 +14,7 @@
     "playtest:edge": "node scripts/playtest-edge.mjs",
     "playtest:thumb": "node scripts/playtest-thumb.mjs",
     "playtest:maze": "node scripts/playtest-maze.mjs",
+    "check:site": "node scripts/check-site.mjs",
     "pictures": "node scripts/pictures.mjs",
     "invariants": "node scripts/invariants.mjs",
     "test": "vitest run"

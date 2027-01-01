@@ -9,9 +9,9 @@ import { fromLevels, Maze, newSave, readSave, type MazeSave } from './maze.ts';
 import { AREAS, areaAt } from './world.ts';
 import { MazeView } from './view.ts';
 
-const STORED = 'nvim-trainer-maze:save';
+const STORED = 'vim-quest.maze';
 /** The progress through the 19 levels. Only ever read here: levels.html goes on with it. */
-const LEVELS = 'nvim-trainer:progress';
+const LEVELS = 'vim-quest.levels';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 

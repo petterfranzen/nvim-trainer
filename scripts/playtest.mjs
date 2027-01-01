@@ -8,6 +8,7 @@ import { chromium } from 'playwright';
 import { levelSequences } from './solutions.mjs';
 
 const BASE_URL = process.env.BASE_URL || 'http://localhost:5173/';
+process.loadEnvFile(new URL('../.env', import.meta.url)); // VITE_SITE, where the game is played
 
 function assert(cond, msg) {
   if (!cond) throw new Error('ASSERTION FAILED: ' + msg);
@@ -37,7 +38,7 @@ async function main() {
   await assert(await page.locator('h1:has-text("VIM QUEST")').isVisible(), 'title screen shows VIM QUEST');
 
   console.log('== What a shared link and the browser tab show ==');
-  const pictures = await page.evaluate(async () => {
+  const pictures = await page.evaluate(async (site) => {
     const attr = (selector, name) => document.querySelector(selector).getAttribute(name);
     const size = async (src) => {
       const img = new Image();
@@ -48,11 +49,11 @@ async function main() {
     // The share picture's address is a full one, as sharing needs; look the file up here.
     const share = attr('meta[property="og:image"]', 'content');
     return {
-      share: share.startsWith('https://petterfranzen.github.io/nvim-trainer/') && (await size(share.split('/').pop())),
+      share: share.startsWith(`${site}/`) && (await size(share.slice(site.length + 1))),
       touch: await size(attr('link[rel="apple-touch-icon"]', 'href')),
       icon: await size(attr('link[rel="icon"]', 'href')).then(() => 'loads'),
     };
-  });
+  }, process.env.VITE_SITE);
   assert(pictures.share === '1200x630', `the share picture is 1200x630 (got ${pictures.share})`);
   assert(pictures.touch === '180x180' && pictures.icon === 'loads', `both icons load (got ${pictures.touch}, ${pictures.icon})`);
 
@@ -112,7 +113,7 @@ async function main() {
   await page.click('#levels-btn');
 
   console.log('== Start Over asks first (keyboard and mouse) ==');
-  const saved = () => page.evaluate(() => localStorage.getItem('nvim-trainer:progress'));
+  const saved = () => page.evaluate(() => localStorage.getItem('vim-quest.levels'));
   const before = await saved();
   await page.reload();
   await page.focus('#restart-btn');
@@ -128,7 +129,7 @@ async function main() {
   await page.keyboard.press('Tab');
   await page.keyboard.press('Enter');
   assert((await saved()) !== before && (await page.locator('.grid[data-level="1"]').isVisible()), 'the second answer starts over');
-  await page.evaluate((progress) => localStorage.setItem('nvim-trainer:progress', progress), before);
+  await page.evaluate((progress) => localStorage.setItem('vim-quest.levels', progress), before);
   await page.reload();
 
   console.log('== Phone layout (390x844) ==');

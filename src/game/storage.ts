@@ -1,6 +1,6 @@
 import { LEVELS } from './levels.ts';
 
-const KEY = 'nvim-trainer:progress';
+const KEY = 'vim-quest.levels';
 
 interface Progress {
   /** Highest level index (0-based) the player has unlocked/reached. */

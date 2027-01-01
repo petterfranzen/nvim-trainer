@@ -21,7 +21,7 @@ const SIZES = [
 const WALK = shortestWalk();
 const END = 'The stairs lead out.';
 const KEYS = { ff: 'Space f f' };
-const SAVE = 'nvim-trainer-maze:save';
+const SAVE = 'vim-quest.maze';
 const LINES = everyLine();
 
 function assert(cond, msg) {
@@ -93,7 +93,7 @@ async function settledProblems(page) {
 /** Someone who does not know what to do: the hint, the step back and the room's restart. */
 async function beLost(page, press, tap, picture) {
   const message = () => page.locator('.message').textContent();
-  const place = () => page.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem('nvim-trainer-maze:save')).at));
+  const place = () => page.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem('vim-quest.maze')).at));
   await page.clock.install();
   await page.goto(BASE_URL);
   await tap('#enter');
@@ -125,7 +125,7 @@ async function comeFromLevels(page, tap, picture) {
   const old = JSON.stringify({ highestUnlocked: 5, completed: [0, 1, 2, 3, 4] });
   await page.evaluate((progress) => {
     localStorage.clear();
-    localStorage.setItem('nvim-trainer:progress', progress);
+    localStorage.setItem('vim-quest.levels', progress);
   }, old);
   await page.goto(BASE_URL);
   const start = await page.locator('.title-progress').textContent();
@@ -133,7 +133,7 @@ async function comeFromLevels(page, tap, picture) {
   await tap('#enter');
   const area = await page.locator('.status .moves').textContent();
   assert(area !== 'The Cell' && start.includes(area), `the levels' progress goes on in ${area}`);
-  assert(old === (await page.evaluate(() => localStorage.getItem('nvim-trainer:progress'))), 'and is still there for the levels');
+  assert(old === (await page.evaluate(() => localStorage.getItem('vim-quest.levels'))), 'and is still there for the levels');
   await page.goto(BASE_URL);
   await tap('.title-link');
   await page.waitForURL(/levels\.html$/);
@@ -197,7 +197,7 @@ async function twoTabs(page) {
 
 /** Starting over is never an accident, wherever on the button a quick finger lands. */
 async function tapStartOver(page) {
-  const save = () => page.evaluate(() => localStorage.getItem('nvim-trainer-maze:save'));
+  const save = () => page.evaluate(() => localStorage.getItem('vim-quest.maze'));
   const before = await save();
   for (const across of [0.1, 0.5, 0.9]) {
     await page.goto(BASE_URL);
@@ -283,16 +283,16 @@ try {
       const row = await page.locator('.map-area:focus').boundingBox();
       assert(row.y >= 0 && row.y + row.height <= viewport.height, 'the chosen area on the map is in view');
     }
-    const before = await page.evaluate(() => localStorage.getItem('nvim-trainer-maze:save'));
+    const before = await page.evaluate(() => localStorage.getItem('vim-quest.maze'));
     await page.keyboard.press('l');
-    assert(before === (await page.evaluate(() => localStorage.getItem('nvim-trainer-maze:save'))), 'behind the map you stand still');
+    assert(before === (await page.evaluate(() => localStorage.getItem('vim-quest.maze'))), 'behind the map you stand still');
     const long = page.locator('.map-area', { hasText: 'The Long Hall' });
     await (touch ? long.tap() : long.click());
     assert((await area()) === 'The Long Hall', 'the map takes you back to an area');
     await press('$');
     await page.waitForTimeout(400);
     await picture('trail');
-    assert(await page.evaluate(() => Object.keys(localStorage).every((key) => key.startsWith('nvim-trainer-maze:'))), "the levels' progress is left alone");
+    assert(await page.evaluate(() => Object.keys(localStorage).every((key) => key.startsWith('vim-quest.maze'))), "the levels' progress is left alone");
     if (touch) await tapStartOver(page);
     await comeFromLevels(page, (selector) => page.locator(selector)[touch ? 'tap' : 'click'](), picture);
     await page.evaluate(() => localStorage.clear());

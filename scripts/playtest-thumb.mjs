@@ -24,7 +24,7 @@ const MORE_SIZES = [
   { width: 568, height: 320 },
   { width: 932, height: 430 },
 ];
-const PROGRESS_KEY = 'nvim-trainer:progress';
+const PROGRESS_KEY = 'vim-quest.levels';
 
 function assert(cond, msg) {
   if (!cond) throw new Error('ASSERTION FAILED: ' + msg);
