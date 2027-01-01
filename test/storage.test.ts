@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { getProgress, markCompleted } from '../src/game/storage.ts';
 import { LEVELS } from '../src/game/levels.ts';
 
-const KEY = 'nvim-trainer:progress';
+const KEY = 'vim-quest.levels';
 const store = new Map<string, string>();
 
 beforeEach(() => {

@@ -9,9 +9,9 @@ import { fromLevels, Maze, newSave, readSave, type MazeSave } from './maze.ts';
 import { AREAS, areaAt } from './world.ts';
 import { MazeView } from './view.ts';
 
-const STORED = 'nvim-trainer-maze:save';
+const STORED = 'vim-quest.maze';
 /** The progress through the 19 levels. Only ever read here: levels.html goes on with it. */
-const LEVELS = 'nvim-trainer:progress';
+const LEVELS = 'vim-quest.levels';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 
@@ -56,7 +56,7 @@ function showTitle() {
           : `<p class="touch-note">No keyboard? Play with keys on the screen.</p>
       <p class="keys-note">${KEYS_NOTE}</p>`
       }
-      <a class="title-link" href="/levels.html">Play the 19 levels instead</a>
+      <a class="title-link" href="levels.html">Play the 19 levels instead</a>
       ${
         save
           ? `<button class="btn secondary" id="restart">Start over</button>

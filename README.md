@@ -11,8 +11,8 @@ by then take you on, and a test proves that for every one of them.
 The 19 levels this began as are still there, on their own page: "Play the 19
 levels instead" on the title screen, or `levels.html`.
 
-**Play it: <https://vim.marblehouse.tech/>** (once the server runs it, see
-"Publishing")
+**Play it: <https://games.marblehouse.tech/vim-quest/>** (once it is in the games
+site, see "Publishing")
 
 ## Why this exists
 
@@ -55,7 +55,7 @@ npm run playtest       # headless Playwright run through all 19 levels
 npm run playtest:thumb # all 19 levels again, by tapping the on-screen keys, on five phone sizes; and nothing is pressed by accident
 npm run playtest:edge  # headless check of locked-command feedback, save/continue, the finder, and backtracking
 npm run invariants     # prove each level's rule: no earlier command can skip it, and the chasm/phase gates hold
-npm run check:site     # check the image: both pages load, and the headers are right
+npm run check:site     # check the build in its folder: both pages load and play under the games site's headers
 npm run pictures       # redraw the share picture and phone icon in public/
 npm test               # vitest unit tests (no browser needed)
 ```
@@ -125,36 +125,35 @@ them there.
 
 ## Publishing
 
-The game is a handful of static files in an nginx image, and lives at the root
-of its own address. That address is set in one place, `.env`.
+The game is a folder in the games site, at `/vim-quest/`. That address is set in
+one place, `.env`. This makes the folder, from a clean checkout:
+
+```bash
+npm ci && npm run build   # the finished folder is dist/
+git rev-parse HEAD        # the commit it came from
+```
 
 ```mermaid
 flowchart LR
-  A[push to main] --> B[build the image] --> C[play the whole game in it] --> D[ghcr.io, tags sha-abc1234 and live] --> E[the server runs it]
+  A[a commit on main, CI green] --> B[npm ci, npm run build] --> C[dist/] --> D[copied to the games site, with the commit] --> E[games.marblehouse.tech/vim-quest/]
 ```
 
-CI starts the image with the server's limits (64 MB and only the rights nginx
-needs) and runs every playtest against it. Only on `main`, and only if all of
-them pass, the `publish` job puts it at
-`ghcr.io/petterfranzen/nvim-trainer:sha-<first 7 of the commit>`, and moves the
-tag `live` to the same image. The server runs whatever `live` points to, so a
-merge goes out by itself. Only the newest commit on `main` is published; to go
-back to an older version, revert on `main`.
+The same commit gives the same files every time. Nothing goes out by itself: a
+merge here is live once the games site has taken the new folder.
 
-To try it at home:
+CI plays the build in that folder and with that site's headers, which
+`vite.config.ts` repeats. To do the same at home:
 
 ```bash
-docker build -t vim-quest .
-docker run --rm -p 8080:80 --memory 64m --cap-drop ALL \
-  --cap-add CHOWN --cap-add SETGID --cap-add SETUID vim-quest
-BASE_URL=http://localhost:8080/ npm run check:site
+npm run preview -- --base /vim-quest/
+BASE_URL=http://localhost:4173/vim-quest/ npm run check:site
 ```
 
-- Port 80 in the container; `GET /healthz` answers 200.
-- Pages are checked for a new version on every visit; files under `/assets/`
-  have a hash in their name and are kept for a year.
-- `security-headers.conf` lets the pages load only their own files. Inline
-  scripts and styles are refused, so don't put a `style="..."` in the HTML.
+- All paths are relative, so the folder works under any name. Only the sharing
+  picture and the links for search engines name the full address.
+- All games share one address, and so one `localStorage`. Names of saves here
+  start with `vim-quest.`: `vim-quest.maze` and `vim-quest.levels`.
+- That site refuses inline scripts, so don't put one in the HTML.
 
 ## How to play
 
@@ -380,8 +379,6 @@ close the run with the character finds:
 index.html              - the maze: page, title and the text shown when a link is shared
 levels.html             - the same for the 19 levels
 .env                    - the address of the game
-Dockerfile              - the image: builds the game and serves it
-nginx.conf, security-headers.conf - how the image serves it
 public/                 - icons and share picture
 docs/portfolio.webp     - a picture of the maze for elsewhere; not part of the site
 src/
@@ -423,7 +420,7 @@ scripts/
   playtest-thumb.mjs     - the same solutions, tapped on the on-screen keys at five phone sizes
   solutions.mjs          - the keys that solve each level, shared by the two above
   playtest-edge.mjs      - headless check of locked commands, save/continue, the finder, and backtracking
-  check-site.mjs         - checks the running image: pages, headers and caching
+  check-site.mjs         - checks the build in its folder, under the games site's headers
   pictures.mjs           - draws the share picture and the phone icon
   invariants.mjs         - level-rule proofs: no earlier command skips a level, chasm/phase gates hold
 test/                   - vitest unit tests

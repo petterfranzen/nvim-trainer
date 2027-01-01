@@ -95,7 +95,7 @@ async function main() {
   // again here - playtest.mjs already covers the happy path of actually
   // unlocking it level by level.
   await page.evaluate(() => {
-    localStorage.setItem('nvim-trainer:progress', JSON.stringify({ highestUnlocked: 8, completed: [0, 1, 2, 3, 4, 5, 6, 7] }));
+    localStorage.setItem('vim-quest.levels', JSON.stringify({ highestUnlocked: 8, completed: [0, 1, 2, 3, 4, 5, 6, 7] }));
   });
   await page.reload();
   await page.click('.level-btn[data-level="8"]');
@@ -132,7 +132,7 @@ async function main() {
   // and Phase persisting across levels via GameController.recomputeUnlocked
   // rather than resetting to whatever the *current* level alone unlocks.
   await page.evaluate(() => {
-    localStorage.setItem('nvim-trainer:progress', JSON.stringify({
+    localStorage.setItem('vim-quest.levels', JSON.stringify({
       highestUnlocked: 16,
       completed: Array.from({ length: 16 }, (_, i) => i),
     }));
@@ -148,14 +148,14 @@ async function main() {
   // An ability is the reward for finishing its level, so it is not there yet
   // while that level is being played for the first time.
   await page.evaluate(() => {
-    localStorage.setItem('nvim-trainer:progress', JSON.stringify({ highestUnlocked: 13, completed: Array.from({ length: 13 }, (_, i) => i) }));
+    localStorage.setItem('vim-quest.levels', JSON.stringify({ highestUnlocked: 13, completed: Array.from({ length: 13 }, (_, i) => i) }));
   });
   await page.reload();
   await page.click('.level-btn[data-level="13"]'); // "Phase"
   await page.waitForSelector('#hud');
   assert((await page.locator('.badge-ability').allTextContents()).join() === 'Far Jump', 'level 14 is played without the Phase it is about to grant');
   await page.evaluate(() => {
-    localStorage.setItem('nvim-trainer:progress', JSON.stringify({ highestUnlocked: 16, completed: Array.from({ length: 16 }, (_, i) => i) }));
+    localStorage.setItem('vim-quest.levels', JSON.stringify({ highestUnlocked: 16, completed: Array.from({ length: 16 }, (_, i) => i) }));
   });
   await page.reload();
   await page.click('.level-btn[data-level="9"]');
@@ -178,7 +178,7 @@ async function main() {
 
   console.log('== f/t/; once unlocked (level 18) ==');
   await page.evaluate(() => {
-    localStorage.setItem('nvim-trainer:progress', JSON.stringify({
+    localStorage.setItem('vim-quest.levels', JSON.stringify({
       highestUnlocked: 17,
       completed: Array.from({ length: 17 }, (_, i) => i),
     }));
@@ -217,7 +217,7 @@ async function main() {
 
   console.log('== A save that finished all 18 levels gets level 19 ==');
   await page.evaluate(() => {
-    localStorage.setItem('nvim-trainer:progress', JSON.stringify({
+    localStorage.setItem('vim-quest.levels', JSON.stringify({
       highestUnlocked: 17,
       completed: Array.from({ length: 18 }, (_, i) => i),
     }));
