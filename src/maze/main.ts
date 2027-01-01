@@ -1,7 +1,7 @@
 import { askFirst } from '../ask-first.ts';
 import '../style.css';
 import './maze.css';
-import { followInputDevice, listenToKeypad } from '../game/keypad.ts';
+import { followInputDevice, KEYS_NOTE, listenToKeypad } from '../game/keypad.ts';
 import { ignoreStrayClicks } from '../stray-clicks.ts';
 import { TITLE_ART } from '../title.ts';
 import { escapeHtml } from '../game/escape.ts';
@@ -26,7 +26,15 @@ function load(): { save: MazeSave; isFromLevels: boolean } | null {
   }
 }
 
+/** The maze has been played on in another tab, so what this one remembers is old. */
+let isOld = false;
+const catchUp = () => isOld && location.reload();
+addEventListener('storage', ({ key }) => (isOld ||= key === STORED || key === null));
+addEventListener('focus', catchUp);
+document.addEventListener('visibilitychange', () => !document.hidden && catchUp());
+
 function store(save: MazeSave) {
+  if (isOld) return void catchUp(); // never over what the other tab has found
   try {
     localStorage.setItem(STORED, JSON.stringify(save));
   } catch {
@@ -45,7 +53,8 @@ function showTitle() {
       ${
         save
           ? `<p class="title-progress">${isFromLevels ? 'The levels are one maze now. What you learnt in them takes you to' : 'You are in'} ${escapeHtml(AREAS[areaAt(save.at)].name)}.</p>`
-          : '<p class="touch-note">No keyboard? Play with keys on the screen.</p>'
+          : `<p class="touch-note">No keyboard? Play with keys on the screen.</p>
+      <p class="keys-note">${KEYS_NOTE}</p>`
       }
       <a class="title-link" href="levels.html">Play the 19 levels instead</a>
       ${

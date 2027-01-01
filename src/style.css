@@ -138,13 +138,15 @@ body {
 }
 
 .title-progress,
-.touch-note {
+.touch-note,
+.keys-note {
   color: var(--dim);
   font-size: 0.9rem;
   line-height: 1.5;
 }
 
-.touch-note {
+.touch-note,
+.keys-note {
   max-width: 40ch;
 }
 
@@ -877,6 +879,17 @@ body {
 
 .touch .touch-note {
   display: block;
+}
+
+.touch .keys-note {
+  display: none;
+}
+
+/* A phone always has its keys out. */
+@media (hover: none) and (pointer: coarse) {
+  .keys-btn {
+    display: none;
+  }
 }
 
 .touch .keypad {

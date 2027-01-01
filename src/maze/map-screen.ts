@@ -31,7 +31,8 @@ export class MapScreen {
     return !this.box.hidden;
   }
 
-  open() {
+  /** `byKey`: show where the focus is, also when that is below the drawing. */
+  open(byKey: boolean) {
     const { seen, areas } = { seen: this.maze.save.secrets, areas: AREAS.map((area, i) => ({ area, i })) };
     const rows = areas
       .filter(({ i }) => this.maze.save.been.includes(i))
@@ -63,7 +64,7 @@ export class MapScreen {
     this.box.hidden = false;
     this.draw(this.box.querySelector('canvas')!);
     this.box.scrollTop = 0;
-    this.box.querySelector<HTMLElement>(`.map-area[data-area="${this.maze.area}"]`)?.focus({ preventScroll: true });
+    this.box.querySelector<HTMLElement>(`.map-area[data-area="${this.maze.area}"]`)?.focus({ preventScroll: !byKey });
   }
 
   onKeyDown(e: KeyboardEvent) {

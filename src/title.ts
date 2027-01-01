@@ -1,5 +1,6 @@
 import { LEVELS } from './game/levels.ts';
 import { escapeHtml } from './game/escape.ts';
+import { KEYS_NOTE } from './game/keypad.ts';
 
 /** The title, carved in the same # as the dungeon's walls. */
 export const TITLE_ART = [
@@ -78,6 +79,7 @@ export function titleScreenHtml(progress: TitleProgress): string {
       }
       <p class="touch-note">No keyboard? Play with keys on the screen.
         Vim itself lives on a real one, so come back with it.</p>
+      <p class="keys-note">${KEYS_NOTE}</p>
       <p class="title-progress">${
         hasProgress
           ? `Progress: ${progress.completed.length}/${LEVELS.length} levels complete`

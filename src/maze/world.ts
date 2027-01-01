@@ -107,7 +107,7 @@ export const FIRST_HINT = 'h left, j down, k up, l right.';
 
 /** What a key does, in one line. Shown from finding it until it has been used. */
 export const KEY_HINTS: Partial<Record<Find, string>> = {
-  $: '$ goes to the end of the row, over anything on the way.',
+  $: '$ goes to the end of the row, over every X and ~ on the way.',
   '0': '0 goes back to the start of the row.',
   w: 'w hops to the next word: the start of the next stretch of floor.',
   e: 'e hops to the end of a word: the last tile of a stretch.',
@@ -115,18 +115,18 @@ export const KEY_HINTS: Partial<Record<Find, string>> = {
   G: 'G drops to the bottom.',
   gg: 'gg climbs to the top.',
   f: 'f and a letter jumps to that letter on your row: fs goes to the s.',
-  dd: 'dd clears the rubble you stand on.',
-  yy: 'yy takes the key you stand on.',
-  p: 'p opens a door right beside you with the key you hold.',
+  dd: 'Stand on rubble, an O: dd clears it. Something may lie under it.',
+  yy: 'yy takes a key: stand on a K first.',
+  p: 'p opens a door, a D, right beside you with the key you hold.',
   count: 'A number first repeats a motion: 5l is five steps, 3w is three hops.',
-  ff: '<space>ff lists files from places you have been in. Choose one to go there.',
-  farjump: 'Far Jump: every jump now crosses a chasm as if it were a pit.',
+  ff: '<space>ff finds a file in any place you have been, and goes there.',
+  farjump: 'Far Jump: every jump now crosses a chasm, the C, too.',
   t: 't and a letter stops right before that letter: tX stops before an X.',
-  ';': '; does your last f, t, F or T again.',
-  F: 'F and a letter jumps back to that letter: Fs goes to the s on your left.',
+  ';': 'Semicolon does your last f or t again.',
+  F: 'F and a letter jumps back to it: Fs goes to the s on your left.',
   T: 'T and a letter goes back to right behind that letter.',
-  ',': ', does your last f, t, F or T again, the other way.',
-  phase: 'Phase: a crossed wall no longer stops you.',
+  ',': 'Comma does your last f, t, F or T again, the other way.',
+  phase: 'Phase: you now pass through P, the dashed walls.',
 };
 
 /** How a key looks on the floor, where it is not simply its own letters. */
@@ -135,6 +135,8 @@ export const symbolOf = (find: Find): string => SYMBOLS[find] ?? find;
 /** What to call it in a sentence. */
 const NAMES: Partial<Record<Find, string>> = { count: 'a number', ff: '<space>ff', farjump: 'Far Jump', phase: 'Phase' };
 export const nameOf = (find: Find): string => NAMES[find] ?? find;
+/** The same where a lone , or ; would look like part of the sentence. */
+export const spokenOf = (find: Find): string => ({ ',': 'the comma', ';': 'the semicolon' })[find as string] ?? nameOf(find);
 
 export interface Area {
   name: string;

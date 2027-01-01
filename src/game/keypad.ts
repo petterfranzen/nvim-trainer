@@ -192,17 +192,34 @@ export function listenToKeypad(pad: HTMLElement) {
   });
 }
 
+/** Chosen with the Keys button: typing does not put the keys away then. */
+let chosen = false;
+const show = (keys: boolean) => document.documentElement.classList.toggle('touch', keys);
+export const keysAreShown = () => document.documentElement.classList.contains('touch');
+
+/** The way out for a key that a keyboard does not have: the same keys on a computer's screen. */
+export const KEYS_BUTTON = '<button type="button" class="levels-btn keys-btn" aria-label="Keys on the screen">Keys</button>';
+export const KEYS_NOTE = 'A key your keyboard does not have? Choose Keys in the game.';
+
+export function listenToKeysButton(button: HTMLElement) {
+  // The focus stays out of it, or the next space would press it again.
+  button.addEventListener('mousedown', (e) => e.preventDefault());
+  button.addEventListener('click', () => {
+    chosen = !keysAreShown();
+    show(chosen);
+  });
+}
+
 /**
  * Shows the on-screen keys (the `touch` class on <html>) on a phone or as soon
  * as the screen is touched, and puts them away when a real keyboard is used.
  */
 export function followInputDevice() {
-  const show = (touch: boolean) => document.documentElement.classList.toggle('touch', touch);
   show(matchMedia('(hover: none) and (pointer: coarse)').matches);
   document.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'touch') show(true);
   });
   document.addEventListener('keydown', (e) => {
-    if (e.isTrusted && e.key.length === 1 && e.key !== ' ') show(false);
+    if (!chosen && e.isTrusted && e.key.length === 1 && e.key !== ' ') show(false);
   });
 }

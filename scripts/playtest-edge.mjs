@@ -58,6 +58,30 @@ async function main() {
   const hudText = await page.locator('#hud .level-name').textContent();
   assert(hudText.includes('Line Endings'), `picking level 2 from the level-select screen opens it (got "${hudText}")`);
 
+  console.log('== Keyboards that are not American ==');
+  const line = () => page.locator('#message').textContent();
+  const moveCount = () => page.locator('.moves').textContent();
+  await page.keyboard.press('Alt+l');
+  await page.keyboard.press('Control+l');
+  assert((await moveCount()).includes('moves: 0'), 'shortcuts of the browser are left alone');
+  await page.keyboard.press('Alt+$');
+  assert((await moveCount()).includes('moves: 1'), '$ counts with Option held, as on a Mac');
+  await page.keyboard.press('0');
+  await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: '$', modifierAltGraph: true, bubbles: true })));
+  assert((await moveCount()).includes('moves: 3'), 'and with AltGr');
+  await page.keyboard.press('ArrowLeft');
+  assert(/^Arrow keys rest here/.test(await line()), 'an arrow key gets an answer');
+  await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'H', modifierCapsLock: true, bubbles: true })));
+  assert(/^Caps Lock is on/.test(await line()), 'and so does Caps Lock');
+  assert((await moveCount()).includes('moves: 3'), 'neither of them moves you');
+  await page.click('.keys-btn');
+  await page.keyboard.press('0');
+  assert(await page.locator('.keypad').isVisible(), 'Keys puts the keys on the screen, and typing leaves them there');
+  await page.click('.pad-key[data-keys="$"]');
+  assert((await moveCount()).includes('moves: 5'), 'they work with a mouse');
+  await page.click('.keys-btn');
+  assert(!(await page.locator('.keypad').isVisible()), 'Keys puts them away again');
+
   console.log('== The Levels button ==');
   await page.click('#levels-btn');
   assert(await page.locator('.level-select').isVisible(), 'Levels goes back to the level list');

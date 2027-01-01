@@ -100,8 +100,9 @@ one can still play: on a touch screen the commands unlocked so far appear as
 keys under the board (`src/game/keypad.ts`). They send the same keydown events
 a keyboard would, so the parser and the rules are the same. The keys follow
 the game: after `f` they are the characters on your row, in the finder they
-are letters, and `123` gives a count. `Esc` is always there. Hold `h` `j` `k` `l` to keep walking.
-Typing on a real keyboard puts them away.
+are letters, and `123` gives a count. In the maze, `Esc` takes the place of `u`
+while a command is half typed; in the levels it is always there. Hold `h` `j`
+`k` `l` to keep walking. Typing on a real keyboard puts them away.
 
 Tiles never get smaller than 18 px. A board too big for the screen follows the
 player, and can be dragged to look around. A lit edge shows which way it goes
@@ -112,6 +113,14 @@ The keys act when a finger lands, so the page can change before it lifts.
 pressed, and the start page ignores presses for half a second after a level.
 
 The glow is dropped on a device that can't keep up (`src/game/pace.ts`).
+
+## On other keyboards
+
+The game takes the character you type, wherever your keyboard has it: `$` with
+AltGr or Option is a `$` (`src/game/typed-key.ts`). Browser shortcuts are left
+alone. Should a key be missing, as on a keyboard without Latin letters, **Keys**
+below the board puts the on-screen keys on a computer too, and typing leaves
+them there.
 
 ## Publishing
 
@@ -124,8 +133,8 @@ on the CI workflow, or just wait for the next push.
 
 ## How to play
 
-- Move with `h` `j` `k` `l`. Not the arrow keys - the game does not listen
-  to them.
+- Move with `h` `j` `k` `l`. The arrow keys only get a
+  reminder of these four.
 - Step on a letter that glows to learn that motion. The line under the maze
   says what it does, until you have used it.
 - If you stand still for a while or keep missing, a hint says where to look,
@@ -372,7 +381,8 @@ src/
     commands.ts          - command/ability metadata used by the HUD legend
     escape.ts            - escapeHtml, used for everything put into innerHTML
     storage.ts           - localStorage progress persistence
-    keypad.ts           - the on-screen keys for touch screens
+    keypad.ts           - the on-screen keys, for touch screens and missing keys
+    typed-key.ts         - the character behind a key press, on any keyboard layout
     glow.ts             - the afterglow behind a motion and on a finished level
     pace.ts             - notices a device that cannot keep up with the glow
     overflow.ts         - notes which way a hint or board goes on out of sight
@@ -409,8 +419,8 @@ test/                   - vitest unit tests
   would change text in Neovim and `gl` is unmapped, so none of them runs its
   last key as a motion here either. That goes for every operator and every
   key that waits for another one. `Esc` cancels a half-typed command.
-- **No arrow-key fallback.** Intentional, per the brief. The on-screen keys
-  for phones are the Vim keys too.
+- **No arrow-key fallback.** Intentional, per the brief. They only say which
+  keys to use. The on-screen keys are the Vim keys too.
 - **Command scope has grown well beyond the original v1 MVP** (`hjkl`,
   `w/b/e`, `0/$`, `gg/G`, `dd`, `yy/p`, the finds `f`/`t`/`;`, plus a
   count-prefix bonus) -

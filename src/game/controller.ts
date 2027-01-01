@@ -10,7 +10,8 @@ import { Finder } from './finder.ts';
 import { Glow } from './glow.ts';
 import { noteOverflow } from './overflow.ts';
 import { Pace } from './pace.ts';
-import { Keypad, type KeypadState } from './keypad.ts';
+import { Keypad, KEYS_BUTTON, type KeypadState, listenToKeysButton } from './keypad.ts';
+import { keyAdvice, KeyReader } from './typed-key.ts';
 import type { Point, AbilityId, CommandId } from './types.ts';
 
 type StepResult = ReturnType<Engine['step']>;
@@ -26,13 +27,10 @@ const RESULT_MESSAGES: Partial<Record<StepResult['kind'], string>> = {
 
 const OVERLAY_ADVANCE_KEYS = new Set(['Enter', ' ']);
 
-function hasModifier(e: KeyboardEvent): boolean {
-  return e.ctrlKey || e.metaKey || e.altKey;
-}
-
 export class GameController {
   private engine!: Engine;
   private input = new InputBuffer();
+  private keys = new KeyReader();
   private levelIndex = 0;
   private unlocked = new Set<CommandId>();
   private unlockedAbilities = new Set<AbilityId>();
@@ -76,6 +74,7 @@ export class GameController {
         <div id="message" class="message" role="status" aria-live="polite"></div>
         <div class="statusline">
           <div id="status" class="status"></div>
+          ${KEYS_BUTTON}
           <button type="button" id="levels-btn" class="levels-btn">Levels</button>
         </div>
       </div>
@@ -96,6 +95,7 @@ export class GameController {
     this.overlay = this.root.querySelector('#overlay')!;
     this.finder = new Finder(this.root.querySelector('#finder')!);
     this.keypad = new Keypad(this.root.querySelector('#keypad')!, this.root.querySelector('#keypad-note')!);
+    listenToKeysButton(this.root.querySelector('.keys-btn')!);
     this.resized.observe(this.board);
     this.resized.observe(this.hud);
     // Scrolling does not bubble, so listen on the way down.
@@ -157,22 +157,25 @@ export class GameController {
   private onKeyDown(e: KeyboardEvent) {
     // Enter and Space belong to a focused button, which clicks itself.
     if (OVERLAY_ADVANCE_KEYS.has(e.key) && e.target instanceof HTMLButtonElement) return;
-    this.handleKey(e);
+    const key = this.keys.read(e);
+    if (key === null) return;
+    this.handleKey(e, key);
     this.renderKeypad();
   }
 
-  private handleKey(e: KeyboardEvent) {
+  private handleKey(e: KeyboardEvent, key: string) {
     if (!this.overlay.classList.contains('hidden')) {
       this.handleOverlayKey(e);
       return;
     }
     if (this.finder.isOpen) {
       e.preventDefault();
-      this.finder.handleKey(e.key);
+      this.finder.handleKey(key);
       return;
     }
-    if (hasModifier(e)) return;
-    this.handleGameKey(e);
+    this.handleGameKey(e, key);
+    const advice = keyAdvice(e);
+    if (advice && this.overlay.classList.contains('hidden')) this.setMessage(advice);
   }
 
   private handleOverlayKey(e: KeyboardEvent) {
@@ -181,15 +184,15 @@ export class GameController {
     this.advanceAfterOverlay();
   }
 
-  private handleGameKey(e: KeyboardEvent) {
+  private handleGameKey(e: KeyboardEvent, key: string) {
     // Space has no other role in this game (never a motion, never text) -
     // suppress the browser's default page-scroll for it unconditionally,
     // rather than only once a full <space>ff sequence completes. The
     // completed-command preventDefault() further down only fires once
     // InputBuffer returns a non-null result, which the leading space of
     // that sequence never does on its own (it just starts buffering).
-    if (e.key === ' ') e.preventDefault();
-    const parsed = this.input.handleKey(e.key);
+    if (key === ' ') e.preventDefault();
+    const parsed = this.input.handleKey(key);
     this.renderStatus(); // reflect any pending chord/count buffer
     if (!parsed) return;
 
@@ -383,7 +386,7 @@ export class GameController {
       <h1 class="level-name"><span>Level ${this.levelIndex + 1}/${LEVELS.length}:</span> ${escapeHtml(level.title)}</h1>
       <div class="hint">${escapeHtml(level.hint)}</div>
       <div class="legend">${legend}</div>
-      <p class="legend-note">Esc cancels a half-typed command, just like in Vim.</p>
+      <p class="legend-note">Esc cancels a half-typed command, just like in Vim. A key you cannot type? Choose Keys below.</p>
     `;
   }
 

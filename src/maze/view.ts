@@ -1,16 +1,17 @@
 import { Finder } from '../game/finder.ts';
 import { Glow } from '../game/glow.ts';
 import { InputBuffer, type ParsedCommand } from '../game/input.ts';
-import { Keypad, type KeypadState } from '../game/keypad.ts';
+import { Keypad, KEYS_BUTTON, keysAreShown, type KeypadState, listenToKeysButton } from '../game/keypad.ts';
 import { Pace } from '../game/pace.ts';
 import { cellHtml, drawCells } from '../game/render.ts';
 import { escapeHtml } from '../game/escape.ts';
+import { keyAdvice, KeyReader } from '../game/typed-key.ts';
 import type { CommandId, Point } from '../game/types.ts';
-import { Guide, PAUSES } from './guide.ts';
+import { Guide, PAUSES, signLine } from './guide.ts';
 import { MapScreen } from './map-screen.ts';
 import type { Maze, MazeEvent, MazeSave } from './maze.ts';
 import { filesFor } from './rules.ts';
-import { AREAS, areaAt, FILES, type Find, MARKS, nameOf, pointKey, SECRETS, symbolOf } from './world.ts';
+import { AREAS, areaAt, FILES, type Find, MARKS, pointKey, spokenOf, SECRETS, symbolOf } from './world.ts';
 
 const ICONS = new Map(FILES.map(({ pos, icon }) => [pointKey(pos), icon]));
 
@@ -22,6 +23,7 @@ export class MazeView {
   private maze: Maze;
   private store: (save: MazeSave) => void;
   private input = new InputBuffer();
+  private keys = new KeyReader();
   private pace = new Pace();
   private guide: Guide;
   private pauses: ReturnType<typeof setTimeout>[] = [];
@@ -58,6 +60,7 @@ export class MazeView {
         <div class="message" role="status" aria-live="polite"></div>
         <div class="statusline">
           <div class="status"></div>
+          ${KEYS_BUTTON}
           <button type="button" class="levels-btn" id="map-btn" aria-label="Map (M)">Map</button>
         </div>
       </div>
@@ -77,7 +80,9 @@ export class MazeView {
     this.keypad = new Keypad(find('#keypad'), find('#keypad-note'));
     this.map = new MapScreen(find('.map'), maze, (area) => this.goTo(area));
     this.finder = new Finder(find('.finder'));
-    find('#map-btn').addEventListener('click', () => this.map.open());
+    listenToKeysButton(find('.keys-btn'));
+    // A click without a pointer came from the keyboard.
+    find('#map-btn').addEventListener('click', (e) => this.map.open(e.detail === 0));
     document.addEventListener('keydown', (e) => this.onKeyDown(e));
     new ResizeObserver(() => this.settle()).observe(this.board);
   }
@@ -105,34 +110,36 @@ export class MazeView {
   }
 
   private onKeyDown(e: KeyboardEvent) {
+    const key = this.keys.read(e);
+    if (key === null) return;
     if (this.map.isOpen) {
       this.map.onKeyDown(e);
       return;
     }
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (this.finder.isOpen) {
       e.preventDefault();
-      this.finder.handleKey(e.key);
+      this.finder.handleKey(key);
       this.renderKeypad();
       return;
     }
-    if ((e.key === 'Enter' || e.key === ' ') && e.target instanceof HTMLButtonElement) return;
-    if (e.key === ' ') e.preventDefault(); // it would scroll the board
+    if ((key === 'Enter' || key === ' ') && e.target instanceof HTMLButtonElement) return;
+    if (key === ' ') e.preventDefault(); // it would scroll the board
     // M is free to open the map, but not in the middle of a command such as fM.
-    if (e.key === 'M' && this.input.displayBuffer === '') {
-      this.map.open();
+    if (key === 'M' && this.input.displayBuffer === '') {
+      this.map.open(true);
       return;
     }
     this.awaitMove();
-    if (e.key === 'u' && this.input.displayBuffer === '') {
+    if (key === 'u' && this.input.displayBuffer === '') {
       this.undo();
       return;
     }
-    const command = this.input.handleKey(e.key);
+    const command = this.input.handleKey(key);
     if (command?.id === 'ff' && this.maze.save.owned.includes('ff')) {
       e.preventDefault();
       this.finder.open(filesFor(this.maze.here), ({ name }) => this.run({ id: 'ff', count: 1, target: name }));
     } else if (command) this.run(command);
+    this.said = keyAdvice(e) || this.said;
     this.renderStatus();
     this.renderKeypad();
   }
@@ -169,12 +176,20 @@ export class MazeView {
   private say(id: CommandId, event: MazeEvent) {
     this.said = '';
     // From here on the hint has something better to say.
-    const first = this.guide.level === 0;
-    if (first && event.kind === 'blocked' && this.maze.isAtDoor) this.said = this.maze.holdsKey ? 'A locked door, and you hold a key.' : 'A locked door. There must be a key.';
-    if (first && event.kind === 'locked') this.said = `You have not found ${nameOf(id)} yet.`;
-    if (first && event.kind === 'thrown') this.said = 'Thrown back: you can fly over that, but not land on it.';
+    const first = !this.guide.isHelping;
+    if (first && event.kind === 'blocked' && this.maze.isAtDoor) this.said = this.maze.holdsKey ? 'A locked door. You hold a key: press p.' : 'A locked door. It takes a key, a K.';
+    else if (first && event.kind !== 'moved') this.said = this.signWalkedInto(id);
+    if (first && event.kind === 'locked') this.said = `You have not found ${spokenOf(id)} yet.`;
+    if (first && event.kind === 'thrown' && !this.said) this.said = 'Thrown back: you can jump over X and ~, but not land on them.';
     if (event.secret) this.said = `A secret! ${this.maze.save.secrets.length} of ${SECRETS.length}.`;
     if (event.end) this.said = `The stairs lead out. You found ${this.maze.save.secrets.length} of ${SECRETS.length} secrets; the map takes you back.`;
+  }
+
+  /** What stopped a step, if it is more than a wall. */
+  private signWalkedInto(id: CommandId): string {
+    const [dx, dy] = { h: [-1, 0], j: [0, 1], k: [0, -1], l: [1, 0] }[id as string] ?? [0, 0];
+    const { x, y } = this.maze.player;
+    return signLine(this.maze.grid[y + dy][x + dx], this.maze);
   }
 
   /** `warped`: you were simply there, and crossed nothing. */
@@ -230,7 +245,9 @@ export class MazeView {
   }
 
   private renderStatus() {
-    this.message.textContent = this.said || this.guide.text;
+    // Whoever has the keys on the screen has every key.
+    const help = this.guide.asksForSymbol && !keysAreShown() ? ' A key you cannot type? Choose Keys below.' : '';
+    this.message.textContent = this.said || this.guide.text + help;
     this.status.innerHTML = `
       <span class="mode">NORMAL</span>
       <span class="moves">${escapeHtml(AREAS[this.maze.area].name)}</span>

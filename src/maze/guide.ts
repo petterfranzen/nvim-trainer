@@ -1,7 +1,7 @@
-import type { LastFind, Spot } from './rules.ts';
+import { has, type LastFind, type Spot } from './rules.ts';
 import type { Maze, MazeEvent } from './maze.ts';
 import { type Move, type Step, wayOn } from './way.ts';
-import { FIRST_HINT, FIRST_KEYS, KEY_HINTS, nameOf } from './world.ts';
+import { type Find, FIRST_HINT, FIRST_KEYS, KEY_HINTS, KEYS, pointKey, SECRETS, spokenOf } from './world.ts';
 
 /** Moves that led nowhere, and moves without finding anything, before the hint grows. */
 const MISSES = [3, 6];
@@ -26,9 +26,15 @@ export class Guide {
   private left = Infinity;
   /** The last way on that was looked up; the search is the slowest thing here. */
   private known?: { from: Spot; lastFind: LastFind; way: Step[] };
+  /** The hint greets you in a new place; you have not been looking for long. */
+  private greets = false;
+  /** What lies right beside you and has not been explained yet. */
+  private sign = '';
+  private explained = new Set<string>();
 
   constructor(maze: Maze) {
     this.maze = maze;
+    this.startOver();
   }
 
   /** 0: nothing but the newest key; 1: what the place asks for; 2: the command. */
@@ -36,7 +42,13 @@ export class Guide {
     return Math.max(grown(this.misses, MISSES), grown(this.wandered, WANDERED), this.paused);
   }
 
+  /** Whether the hint has grown because you were looking for the way on. */
+  get isHelping(): boolean {
+    return this.level > 0 && !this.greets;
+  }
+
   pause(level: number) {
+    this.greets = false;
     this.paused = Math.max(this.paused, level);
     this.left = this.way.length;
   }
@@ -49,12 +61,22 @@ export class Guide {
       const left = this.paused ? this.way.length : Infinity;
       if (left >= this.left) this.paused = 0;
       this.left = left;
-    } else this.misses++;
+    } else {
+      this.misses++;
+      this.greets = false;
+    }
+    this.sign = this.signBeside();
   }
 
   startOver() {
     this.misses = this.wandered = this.paused = 0;
     this.left = Infinity;
+    this.sign = '';
+    this.greets = this.maze.save.unused.length === 0;
+    if (!this.greets) return;
+    // No new key to talk about, so say where to go from here.
+    this.paused = 1;
+    this.left = this.way.length;
   }
 
   /** The command to press now, once the hint has grown that far. */
@@ -68,8 +90,30 @@ export class Guide {
       if (way.length) return this.level > 1 ? pressLine(way) : placeLine(this.maze.here, way);
     }
     const about = this.maze.save.unused.at(-1);
-    if (!about) return '';
-    return FIRST_KEYS.some((id) => id === about) ? FIRST_HINT : KEY_HINTS[about]!;
+    if (!about) return this.sign;
+    if (FIRST_KEYS.some((id) => id === about)) return FIRST_HINT;
+    if (about === 'p' && !this.maze.holdsKey) return 'p opens a door, once you hold a key: stand on a K and press yy.';
+    const isWhereItLay = KEYS.get(pointKey(this.maze.player)) === about;
+    return KEY_HINTS[about]! + (about === '0' && isWhereItLay ? ' Try it one row down.' : '');
+  }
+
+  /** Whether the line is about a key that some keyboards do not have. */
+  get asksForSymbol(): boolean {
+    const about: Find | undefined = this.level > 1 ? this.next?.[0] : this.level ? newMotion(this.way) : this.maze.save.unused.at(-1);
+    return about !== undefined && '$;,'.includes(about);
+  }
+
+  /** Each thing beside you is explained once, when there is nothing else to say. */
+  private signBeside(): string {
+    if (this.maze.save.unused.length) return '';
+    const { grid, player: { x, y } } = this.maze;
+    for (const tile of [grid[y][x], grid[y][x + 1], grid[y][x - 1], grid[y + 1][x], grid[y - 1][x]]) {
+      const line = signLine(tile, this.maze);
+      if (!line || this.explained.has(line)) continue;
+      this.explained.add(line);
+      return line;
+    }
+    return '';
   }
 
   private get way(): Step[] {
@@ -92,10 +136,37 @@ export class Guide {
 
 const isSameFind = (a: LastFind, b: LastFind) => a?.char === b?.char && a?.before === b?.before && a?.dir === b?.dir;
 
+/** What a tile is, in one line; '' for floor and walls. */
+export function signLine(tile: string, maze: Maze): string {
+  const can = (find: Find) => has(maze.here, find);
+  switch (tile) {
+    case 'X':
+      return 'X throws you back. Jump over it.';
+    case '~':
+      return '~ is a pit. You cannot step into it, but a jump goes over.';
+    case 'C':
+      return can('farjump') ? 'C is a chasm. Your jumps go over it now.' : 'C is a chasm. No jump goes over it yet.';
+    case 'K':
+      return can('yy') ? 'K is a key. Stand on it and press yy.' : 'K is a key. You cannot take it yet.';
+    case 'D':
+      return 'D is a locked door. Hold a key, stand beside it and press p.';
+    case 'O':
+      return can('dd') ? 'O is rubble. Stand on it and press dd.' : 'O is rubble. You cannot clear it yet.';
+    case 'P':
+      return can('phase') ? '' : 'P is a dashed wall. You cannot pass it yet.';
+    case '!':
+      return `! is a secret, one of ${SECRETS.length}. You can do without them.`;
+    default:
+      return '';
+  }
+}
+
+const newMotion = (way: Step[]) => way.map(({ move: [id] }) => id).find((id) => !FIRST_KEYS.includes(id));
+
 /** What the way on asks for. */
 function placeLine(from: Spot, way: Step[]): string {
-  const motion = way.map(({ move: [id] }) => id).find((id) => !FIRST_KEYS.includes(id));
-  if (motion) return `The way on needs ${nameOf(motion)}. ${KEY_HINTS[motion]}`;
+  const motion = newMotion(way);
+  if (motion) return `The way on: ${KEY_HINTS[motion]}`;
   const to = way.at(-1)!.spot;
   const where = [to.y < from.y ? 'up' : to.y > from.y ? 'down' : '', to.x < from.x ? 'to the left' : to.x > from.x ? 'to the right' : ''];
   return `Something new lies ${where.filter(Boolean).join(' and ')} from here. You can walk there.`;
@@ -106,5 +177,5 @@ function pressLine(way: Step[]): string {
   const changes = way.findIndex(({ move }) => move[0] !== id || move[1] !== 1 || move[2] !== target);
   const times = changes < 0 ? way.length : changes;
   if (id === 'ff') return `Press space, f, f and choose ${target}.`;
-  return `Press ${count > 1 ? count : ''}${id}${target ? ` and then ${target}` : ''}${times > 1 ? `, ${times} times` : ''}.`;
+  return `Press ${count > 1 ? count : ''}${count > 1 && spokenOf(id) !== id ? ' and then ' : ''}${spokenOf(id)}${target ? ` and then ${target}` : ''}${times > 1 ? `, ${times} times` : ''}.`;
 }
