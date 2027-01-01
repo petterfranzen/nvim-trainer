@@ -103,4 +103,11 @@ describe('a line for a key that will not do what you expect', () => {
     for (const key of ['р', 'η', 'ה']) expect(keyAdvice(press(key))).toMatch(/choose Keys below/);
     expect(keyAdvice(press('å'))).toBe('');
   });
+
+  it('does not take a symbol behind Option or AltGr for another alphabet', () => {
+    for (const key of ['π', 'µ', 'Ω']) {
+      expect(keyAdvice(press(key, 'alt'))).toBe('');
+      expect(keyAdvice(press(key, 'altgr'))).toBe('');
+    }
+  });
 });

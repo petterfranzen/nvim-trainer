@@ -204,9 +204,11 @@ export const KEYS_NOTE = 'A key your keyboard does not have? Choose Keys in the 
 export function listenToKeysButton(button: HTMLElement) {
   // The focus stays out of it, or the next space would press it again.
   button.addEventListener('mousedown', (e) => e.preventDefault());
-  button.addEventListener('click', () => {
+  button.addEventListener('click', (e) => {
     chosen = !keysAreShown();
     show(chosen);
+    // A click without a pointer came from the keyboard, with the focus on the button.
+    if (e.detail === 0) button.blur();
   });
 }
 

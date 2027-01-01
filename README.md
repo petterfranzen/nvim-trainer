@@ -355,6 +355,7 @@ close the run with the character finds:
 index.html              - the maze: page, title and the text shown when a link is shared
 levels.html             - the same for the 19 levels
 public/                 - icons and share picture
+docs/portfolio.webp     - a picture of the maze for elsewhere; not part of the site
 src/
   maze/
     world.ts           - the map, its areas, secrets and hints
