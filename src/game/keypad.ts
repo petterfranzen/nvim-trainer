@@ -10,7 +10,8 @@ import type { CommandId } from './types.ts';
 
 /** Which keys make sense right now. */
 export type KeypadState =
-  | { mode: 'commands'; unlocked: ReadonlySet<CommandId>; fresh: readonly CommandId[] }
+  /** `undo`: show u where Esc is, which has nothing to cancel then. */
+  | { mode: 'commands'; unlocked: ReadonlySet<CommandId>; fresh: readonly CommandId[]; undo?: boolean }
   /** After f, t, F or T: the characters there are to aim at on this row. */
   | { mode: 'target'; characters: readonly string[] }
   /** The file finder is open: the letters its file names are made of. */
@@ -39,10 +40,11 @@ function keyHtml(label: string, keys: string[], name: string, cls = ''): string 
 }
 const rowHtml = (keys: string[], cls = '') => `<div class="key-row ${escapeHtml(cls)}">${keys.join('')}</div>`;
 const ESCAPE = keyHtml('Esc', ['Escape'], 'Escape', 'quiet');
+const UNDO = keyHtml('u', ['u'], 'u: take back a move', 'quiet');
 /** Sits where the 123 key was, so the same spot opens and closes the numbers. */
 const BACK = '<button type="button" class="pad-key quiet" aria-label="back to the commands">hjkl</button>';
 
-function commandsHtml(unlocked: ReadonlySet<CommandId>, fresh: readonly CommandId[]): string {
+function commandsHtml(unlocked: ReadonlySet<CommandId>, fresh: readonly CommandId[], undo = false): string {
   const rows = ROWS.map((row) => {
     const keys = row
       .filter((id) => unlocked.has(id))
@@ -52,7 +54,7 @@ function commandsHtml(unlocked: ReadonlySet<CommandId>, fresh: readonly CommandI
         return keyHtml(id === 'ff' ? info.keys : id, keysOf(id), `${info.keys}: ${info.description}`, cls);
       });
     if (row.includes('h')) {
-      keys.push(ESCAPE, '<button type="button" class="pad-key quiet" data-digits aria-label="numbers, to repeat a motion">123</button>');
+      keys.push(undo ? UNDO : ESCAPE, '<button type="button" class="pad-key quiet" data-digits aria-label="numbers, to repeat a motion">123</button>');
     }
     return keys.length ? rowHtml(keys, row.includes('h') ? 'walk' : '') : '';
   });
@@ -84,7 +86,7 @@ function finderHtml(names: readonly string[]): string {
 export function keypadHtml(state: KeypadState): string {
   switch (state.mode) {
     case 'commands':
-      return commandsHtml(state.unlocked, state.fresh);
+      return commandsHtml(state.unlocked, state.fresh, state.undo);
     case 'target': {
       const keys = state.characters.map((c) => keyHtml(c, [c], c, 'fresh'));
       const note = keys.length ? 'Which character?' : 'Nothing to aim at on this row.';

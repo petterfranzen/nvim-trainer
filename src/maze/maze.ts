@@ -1,18 +1,27 @@
-import { Engine } from '../game/engine.ts';
-import { clampCount, REPEATABLE, runCommand } from '../game/run.ts';
+import { clampCount, REPEATABLE } from '../game/run.ts';
 import type { CommandId, Point, Tile } from '../game/types.ts';
-import { AREAS, areaAt, FIRST_KEYS, pointKey, readMap } from './world.ts';
+import { act, findAt, FIRST_SPOT, goTo, has, type LastFind, type Spot, tilesAt } from './rules.ts';
+import { wayOn } from './way.ts';
+import { AREAS, areaAt, COLS, type Find, FINDS, FIRST_KEYS, GRID, pointKey, ROWS, SECRETS, THINGS } from './world.ts';
 
-/** Everything that is remembered between visits. */
+/** Everything that is remembered between visits. Places are "x,y", so the maze can grow. */
 export interface MazeSave {
   at: Point;
-  /** The motions found so far, in the order they were found. */
-  owned: CommandId[];
-  /** Motions found but not used yet; the newest one's hint is on show. */
-  unused: CommandId[];
+  /** What has been found so far, in the order it was found. */
+  owned: Find[];
+  /** Found but not used yet; the newest one's hint is on show. */
+  unused: Find[];
   secrets: string[];
   /** One character per tile, row by row: 1 once it has been seen. */
   seen: string;
+  /** How many tiles there were in a row of `seen`. */
+  cols: number;
+  /** The areas you have stood in. */
+  been: number[];
+  /** Keys taken, doors opened and rubble cleared. */
+  gone: string[];
+  /** Where the key in your hand lay. */
+  held: string | null;
   /** Fewest moves through each area so far; null until it has been crossed. */
   best: (number | null)[];
   /** The crossing under way: moves since the area's entry. */
@@ -22,8 +31,8 @@ export interface MazeSave {
 export type MazeEvent = {
   /** moved, blocked, or thrown back by a tile you cannot land on. */
   kind: 'moved' | 'blocked' | 'thrown' | 'locked';
-  /** A motion picked up on the way. */
-  found?: CommandId;
+  /** Something picked up on the way. */
+  found?: Find;
   secret?: boolean;
   /** The end of the maze as far as it is built. */
   end?: boolean;
@@ -31,126 +40,159 @@ export type MazeEvent = {
   area?: number;
 };
 
-const { grid, keys, secrets } = readMap();
-const COLS = grid[0].length;
-const ROWS = grid.length;
-const startRow = grid.findIndex((row) => row.includes('@'));
-export const START: Point = { x: grid[startRow].indexOf('@'), y: startRow };
-/** Where every secret is, as "x,y". */
-export const SECRETS: readonly string[] = secrets;
-
-const isTile = (p: Point) => Number.isInteger(p?.x) && Number.isInteger(p?.y) && !'#X~'.includes(grid[p.y]?.[p.x] ?? '#');
+/** The first trial was this wide, and did not write it down. */
+const FIRST_COLS = 45;
+const FIRST_LAST = 4;
+const REMEMBERED_MOVES = 500;
 
 export function newSave(): MazeSave {
   return {
-    at: { ...START },
+    at: { x: FIRST_SPOT.x, y: FIRST_SPOT.y },
     owned: [...FIRST_KEYS],
     unused: [...FIRST_KEYS],
     secrets: [],
     seen: '0'.repeat(COLS * ROWS),
+    cols: COLS,
+    been: [areaAt(FIRST_SPOT)],
+    gone: [],
+    held: null,
     best: AREAS.map(() => null),
     run: { area: 0, moves: 0 },
   };
 }
 
+const maskOf = <T>(all: readonly T[], picked: (item: T, i: number) => boolean) => all.reduce((mask, item, i) => (picked(item, i) ? mask | (1 << i) : mask), 0);
+
+function spotOf(save: MazeSave): Spot {
+  return {
+    ...save.at,
+    owned: maskOf(FINDS, (find) => save.owned.includes(find)),
+    been: maskOf(AREAS, (_, i) => save.been.includes(i)),
+    things: maskOf(THINGS, (thing) => save.gone.includes(pointKey(thing))),
+    held: THINGS.findIndex((thing) => pointKey(thing) === save.held),
+  };
+}
+
+/** Writes a spot into a save. What has been found is only ever added. */
+function keep(save: MazeSave, spot: Spot) {
+  save.at = { x: spot.x, y: spot.y };
+  for (const find of FINDS) if (has(spot, find) && !save.owned.includes(find)) save.owned.push(find);
+  save.been = AREAS.map((_, i) => i).filter((i) => spot.been & (1 << i));
+  save.gone = THINGS.filter((_, i) => spot.things & (1 << i)).map(pointKey);
+  save.held = spot.held < 0 ? null : pointKey(THINGS[spot.held]);
+}
+
 /**
- * Walks the maze by the engine's own rules, with three things added: motions
- * and secrets are picked up by landing on them, a tile you cannot land on
- * throws you back to where the motion began, and what you have seen is kept.
+ * Walks the maze by rules.ts and adds what never changes where you can go:
+ * secrets, what you have seen, the score of each area, and an undo.
  */
 export class Maze {
   save: MazeSave;
-  private engine = new Engine({ id: 0, title: '', unlocks: [], hint: '', grid });
+  /** The tiles as they are now; a secret you have found is floor. */
+  grid: Tile[][] = [];
+  private spot: Spot;
+  private lastFind: LastFind = null;
+  /**
+   * Where you were before each move since you last found something or came
+   * somewhere new. Undo stops there, so it never takes anything from you.
+   */
+  private before: { spot: Spot; run: MazeSave['run'] }[] = [];
 
   constructor(save: MazeSave = newSave()) {
     this.save = save;
-    for (const at of save.secrets) {
-      const [x, y] = at.split(',').map(Number);
-      this.engine.state.grid[y][x] = '.';
-    }
+    this.spot = spotOf(save);
     this.look();
   }
 
   get player(): Point {
     return this.save.at;
   }
-  get grid(): Tile[][] {
-    return this.engine.state.grid;
-  }
   get area(): number {
     return areaAt(this.player);
   }
+  get holdsKey(): boolean {
+    return this.spot.held >= 0;
+  }
+  get isAtDoor(): boolean {
+    const { x, y } = this.player;
+    return [this.grid[y - 1][x], this.grid[y + 1][x], this.grid[y][x - 1], this.grid[y][x + 1]].includes('D');
+  }
+  get canUndo(): boolean {
+    return this.before.length > 0;
+  }
+  /** Where you are, for the search in way.ts. */
+  get here(): Spot {
+    return this.spot;
+  }
 
-  keyAt(p: Point): CommandId | undefined {
-    const id = keys.get(pointKey(p));
-    return id && !this.save.owned.includes(id) ? id : undefined;
+  keyAt(p: Point): Find | undefined {
+    return findAt(this.spot, p);
   }
   isSeen({ x, y }: Point): boolean {
     return this.save.seen[y * COLS + x] === '1';
   }
 
   press(id: CommandId, count = 1, target?: string): MazeEvent {
-    if (!this.save.owned.includes(id)) return { kind: 'locked' };
-    const from = { ...this.player };
-    const areaBefore = this.area;
+    if (!FIRST_KEYS.includes(id) && !has(this.spot, id)) return { kind: 'locked' };
+    const before = { spot: this.spot, run: this.save.run && { ...this.save.run } };
     const event: MazeEvent = { kind: 'blocked' };
-    // A repeated step takes its moves one by one, so nothing is walked past.
+    // A repeated step is taken one by one, so nothing is walked past.
     const steps = REPEATABLE.has(id) ? clampCount(count) : 1;
     for (let i = 0; i < steps; i++) {
-      const result = this.move(id, REPEATABLE.has(id) ? 1 : count, target);
+      const result = act(this.spot, id, steps > 1 ? 1 : count, target, this.lastFind);
+      this.lastFind = result.lastFind;
       if (result.kind === 'blocked') break;
       event.kind = result.kind;
+      if (this.save.run) this.save.run.moves++;
+      if (result.kind === 'thrown') break;
+      this.arrive(result.spot, event);
       event.found ??= result.found;
-      event.secret ||= result.secret;
-      event.end = result.end;
-      if (result.kind === 'thrown') {
-        this.save.at = from;
-        break;
-      }
     }
     if (event.kind === 'moved') this.save.unused = this.save.unused.filter((key) => key !== id);
-    if (this.area !== areaBefore) event.area = this.area;
+    if (areaAt(before.spot) !== this.area) event.area = this.area;
+    this.remember(before);
     return event;
   }
 
-  /** The map takes you to the start of an area you have been to. */
+  /** The map takes you to the start of an area you have been in, and puts that area back as it was. */
   goTo(area: number) {
-    this.save.at = { ...AREAS[area].entry };
+    const before = { spot: this.spot, run: this.save.run && { ...this.save.run } };
+    this.spot = goTo(this.spot, area);
+    keep(this.save, this.spot);
     this.save.run = { area, moves: 0 };
+    this.remember(before);
     this.look();
   }
 
-  /** One command with everything that happens where it lands. */
-  private move(id: CommandId, count: number, target?: string): MazeEvent {
-    const state = this.engine.state;
-    state.player = { ...this.player };
-    const result = runCommand(this.engine, id, count, target);
-    if (result.kind === 'blocked' || result.kind === 'noop') return { kind: 'blocked' };
-    this.countMove();
-    const at = this.engine.state.player;
-    if (result.kind === 'zapped' || state.grid[at.y][at.x] === '~') {
-      this.engine.state = state; // a zap starts a level over; the maze goes on
-      return { kind: 'thrown' };
-    }
-    this.save.at = { ...at };
-    const event: MazeEvent = { kind: 'moved', end: result.kind === 'won' };
-    const key = this.keyAt(at);
-    if (key) {
-      this.save.owned.push(key);
-      this.save.unused.push(key);
-      event.found = key;
-    }
-    if (result.kind === 'secret-found') {
-      this.save.secrets.push(pointKey(at));
+  /** One move back: where you stood, and the doors and keys as they were. */
+  undo(): boolean {
+    const last = this.before.pop();
+    if (!last) return false;
+    this.spot = last.spot;
+    this.save.run = last.run;
+    keep(this.save, this.spot);
+    this.look();
+    return true;
+  }
+
+  private remember(before: { spot: Spot; run: MazeSave['run'] }) {
+    if (before.spot === this.spot) return;
+    if (before.spot.owned !== this.spot.owned || before.spot.been !== this.spot.been) this.before = [];
+    else this.before = [...this.before, before].slice(-REMEMBERED_MOVES);
+  }
+
+  private arrive(spot: Spot, event: MazeEvent) {
+    this.spot = spot;
+    for (const find of FINDS) if (has(spot, find) && !this.save.owned.includes(find)) this.save.unused.push(find);
+    keep(this.save, spot);
+    const at = pointKey(spot);
+    if (SECRETS.includes(at) && !this.save.secrets.includes(at)) {
+      this.save.secrets.push(at);
       event.secret = true;
     }
+    event.end = GRID[spot.y][spot.x] === '>';
     this.look();
-    this.noteCrossing(event.end ?? false);
-    return event;
-  }
-
-  private countMove() {
-    if (this.save.run) this.save.run.moves++;
+    this.noteCrossing(event.end);
   }
 
   /** An area is crossed from its entry to the next one's, or to the end. */
@@ -172,35 +214,63 @@ export class Maze {
     };
     const { x, y } = this.player;
     for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) see(x + dx, y + dy);
+    const tiles = tilesAt(this.spot);
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       for (let i = 1; ; i++) {
         const [cx, cy] = [x + dx * i, y + dy * i];
         for (const side of [-1, 0, 1]) see(cx + dy * side, cy + dx * side);
-        if ((grid[cy]?.[cx] ?? '#') === '#') break;
+        if ('#D'.includes(tiles[cy]?.[cx] ?? '#')) break;
       }
     }
     this.save.seen = seen.join('');
+    this.grid = tiles.map((row, y) => row.map((tile, x) => (tile === '!' && this.save.secrets.includes(`${x},${y}`) ? '.' : tile)));
   }
 }
 
-/** A saved game is untrusted: anything that does not fit starts the maze over. */
+/** What was seen, on a maze that has grown since. */
+function widen(seen: string, cols: number): string {
+  return Array.from({ length: ROWS }, (_, y) => seen.slice(y * cols, (y + 1) * cols).replace(/[^1]/g, '0').padEnd(COLS, '0').slice(0, COLS)).join('');
+}
+
+/**
+ * A saved game is untrusted: anything that does not fit starts the maze over.
+ * One that fits but leads nowhere, as the first trial could leave you, goes
+ * back to the start of its area with everything it had found.
+ */
 export function readSave(raw: string | null): MazeSave | null {
   try {
-    const save = JSON.parse(raw ?? 'null') as MazeSave | null;
-    if (!save || !isTile(save.at) || save.seen.length !== COLS * ROWS) return null;
-    const known = [...FIRST_KEYS, ...keys.values()];
-    const strings = (list: string[], allowed: readonly string[]) => [...new Set(list)].filter((item) => allowed.includes(item));
-    const owned = strings([...FIRST_KEYS, ...save.owned], known) as CommandId[];
-    const run = save.run && AREAS[save.run.area] && Number.isInteger(save.run.moves) ? { area: save.run.area, moves: save.run.moves } : null;
-    return {
-      at: { x: save.at.x, y: save.at.y },
+    const old = JSON.parse(raw ?? 'null') as MazeSave | null;
+    if (!old || !Number.isInteger(old.at?.x) || !Number.isInteger(old.at?.y) || typeof old.seen !== 'string') return null;
+    const tile = GRID[old.at.y]?.[old.at.x] ?? '#';
+    if ('#X~CPD'.includes(tile)) return null;
+    const pick = <T>(list: T[] | undefined, allowed: readonly T[]) => [...new Set(list ?? [])].filter((item) => allowed.includes(item));
+    const owned = pick([...FIRST_KEYS, ...old.owned], [...FIRST_KEYS, ...FINDS]);
+    const numbers = AREAS.map((_, i) => i);
+    const best = numbers.map((i) => (Number.isInteger(old.best[i]) ? old.best[i] : null));
+    // The first trial did not note where you had been, but you have been where you learnt something.
+    const been = old.been ?? numbers.filter((i) => best[i] !== null || AREAS[i].teaches.some((id) => owned.includes(id)));
+    // Its last area ended elsewhere, so that score says nothing now.
+    if (!old.cols) best[FIRST_LAST] = null;
+    const gone = pick(old.gone, THINGS.map(pointKey));
+    const save: MazeSave = {
+      at: { x: old.at.x, y: old.at.y },
       owned,
-      unused: strings(save.unused, owned) as CommandId[],
-      secrets: strings(save.secrets, SECRETS),
-      seen: save.seen.replace(/[^1]/g, '0'),
-      best: AREAS.map((_, i) => (Number.isInteger(save.best[i]) ? save.best[i] : null)),
-      run,
+      unused: pick(old.unused, owned),
+      secrets: pick(old.secrets, SECRETS),
+      seen: widen(old.seen, old.cols ?? FIRST_COLS),
+      cols: COLS,
+      been: pick([...been, areaAt(old.at)], numbers),
+      gone,
+      held: old.held && gone.includes(old.held) && GRID[Number(old.held.split(',')[1])][Number(old.held.split(',')[0])] === 'K' ? old.held : null,
+      best,
+      run: old.run && AREAS[old.run.area] && Number.isInteger(old.run.moves) ? { area: old.run.area, moves: old.run.moves } : null,
     };
+    for (const area of [areaAt(save.at), 0]) {
+      if (wayOn(spotOf(save))) return save;
+      keep(save, goTo(spotOf(save), area));
+      save.run = { area, moves: 0 };
+    }
+    return save;
   } catch {
     return null;
   }

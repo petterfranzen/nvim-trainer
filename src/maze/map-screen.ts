@@ -1,8 +1,8 @@
 import { escapeHtml } from '../game/escape.ts';
-import { type Maze, SECRETS } from './maze.ts';
-import { AREAS, areaAt } from './world.ts';
+import type { Maze } from './maze.ts';
+import { AREAS, areaAt, SECRETS } from './world.ts';
 
-const COLOURS: Record<string, string> = { '#': '#1f6b3d', X: '#a8483d', '~': '#7a5527', '!': '#ff8ed0', '>': '#effff4' };
+const COLOURS: Record<string, string> = { '#': '#1f6b3d', X: '#a8483d', '~': '#7a5527', '!': '#ff8ed0', '>': '#effff4', K: '#ffd75f', D: '#5aaee0', O: '#b98a3a' };
 const FLOOR = '#0f3a20';
 const MOTION = '#6cff9a';
 const YOU = '#effff4';
@@ -34,7 +34,7 @@ export class MapScreen {
   open() {
     const { seen, areas } = { seen: this.maze.save.secrets, areas: AREAS.map((area, i) => ({ area, i })) };
     const rows = areas
-      .filter(({ area }) => this.maze.isSeen(area.entry))
+      .filter(({ i }) => this.maze.save.been.includes(i))
       .map(({ area, i }) => {
         const here = SECRETS.filter((at) => inArea(at, i));
         const best = this.maze.save.best[i];
@@ -52,7 +52,8 @@ export class MapScreen {
       <div class="map-head"><h2 id="map-title">Map</h2><button type="button" class="btn secondary">Close</button></div>
       <canvas class="map-drawing" role="img" aria-label="The part of the maze you have seen"></canvas>
       <div class="map-side">
-        <p>Choose an area to walk it again from its start. Par is the fewest moves with the motions it has.</p>
+        <button type="button" class="btn map-again" data-area="${escapeHtml(String(this.maze.area))}">Start this room again</button>
+        <p>You keep everything you have found, and <kbd>u</kbd> takes back a move. Choose an area to walk it again from its start. Par is the fewest moves with the motions it has.</p>
         <ul>${rows.join('')}</ul>
         <p class="map-note"><strong>In real Vim</strong> there are no walls: <kbd>0</kbd> and <kbd>$</kbd> go to the ends of the line,
           <kbd>gg</kbd> and <kbd>G</kbd> to the first and last line, and a word ends at a space or a sign.</p>
@@ -60,7 +61,7 @@ export class MapScreen {
     this.box.hidden = false;
     this.draw(this.box.querySelector('canvas')!);
     this.box.scrollTop = 0;
-    this.box.querySelector<HTMLElement>(`[data-area="${this.maze.area}"]`)?.focus({ preventScroll: true });
+    this.box.querySelector<HTMLElement>(`.map-area[data-area="${this.maze.area}"]`)?.focus({ preventScroll: true });
   }
 
   onKeyDown(e: KeyboardEvent) {

@@ -5,12 +5,10 @@ import { Pace } from '../game/pace.ts';
 import { cellHtml, drawCells } from '../game/render.ts';
 import { escapeHtml } from '../game/escape.ts';
 import type { CommandId, Point } from '../game/types.ts';
+import { Guide, PAUSES } from './guide.ts';
 import { MapScreen } from './map-screen.ts';
-import { type Maze, type MazeEvent, type MazeSave, SECRETS } from './maze.ts';
-import { AREAS, areaAt, FIRST_HINT, FIRST_KEYS, KEY_HINTS, MARKS } from './world.ts';
-
-/** After this many tries that led nowhere, the last hint comes back. */
-const TRIES_BEFORE_HINT = 3;
+import type { Maze, MazeEvent, MazeSave } from './maze.ts';
+import { AREAS, areaAt, type Find, MARKS, SECRETS } from './world.ts';
 
 /** The maze on the screen: the part around you, one line of text, and the keys. */
 export class MazeView {
@@ -18,7 +16,8 @@ export class MazeView {
   private store: (save: MazeSave) => void;
   private input = new InputBuffer();
   private pace = new Pace();
-  private failures = 0;
+  private guide: Guide;
+  private pauses: ReturnType<typeof setTimeout>[] = [];
   /** Said about the last command; gives way to the hint on the next move. */
   private said = '';
 
@@ -37,6 +36,7 @@ export class MazeView {
   constructor(root: HTMLElement, maze: Maze, store: (save: MazeSave) => void) {
     this.root = root;
     this.maze = maze;
+    this.guide = new Guide(maze);
     this.store = store;
     root.innerHTML = `
       <div class="frame">
@@ -76,6 +76,21 @@ export class MazeView {
     this.render();
     this.settle();
     this.announceArea();
+    this.awaitMove();
+  }
+
+  /** Standing still makes the hint grow, unless you are looking at something else. */
+  private awaitMove() {
+    this.pauses.forEach(clearTimeout);
+    this.pauses = PAUSES.map((seconds, i) =>
+      setTimeout(() => {
+        if (document.hidden || this.map.isOpen) return this.awaitMove();
+        this.guide.pause(i + 1);
+        this.said = '';
+        this.renderStatus();
+        this.renderKeypad();
+      }, seconds * 1000),
+    );
   }
 
   private onKeyDown(e: KeyboardEvent) {
@@ -91,6 +106,11 @@ export class MazeView {
       this.map.open();
       return;
     }
+    this.awaitMove();
+    if (e.key === 'u' && this.input.displayBuffer === '') {
+      this.undo();
+      return;
+    }
     const command = this.input.handleKey(e.key);
     if (command) this.run(command);
     this.renderStatus();
@@ -100,6 +120,7 @@ export class MazeView {
   private run({ id, count, target }: ParsedCommand) {
     const from = { ...this.maze.player };
     const event = this.maze.press(id, count, target);
+    this.guide.after(event);
     this.say(id, event);
     this.render();
     this.light(from, event);
@@ -107,28 +128,32 @@ export class MazeView {
     this.store(this.maze.save);
   }
 
+  private undo() {
+    const from = { ...this.maze.player };
+    const undone = this.maze.undo();
+    this.said = undone ? '' : 'Nothing to take back: what you have found stays yours.';
+    this.render();
+    this.light(from, { kind: undone ? 'moved' : 'blocked' });
+    this.store(this.maze.save);
+  }
+
   private goTo(area: number) {
     this.maze.goTo(area);
+    this.guide.startOver();
     this.said = '';
     this.open();
     this.store(this.maze.save);
   }
 
   private say(id: CommandId, event: MazeEvent) {
-    this.failures = event.kind === 'moved' ? 0 : this.failures + 1;
     this.said = '';
-    if (event.kind === 'locked') this.said = `You have not found ${id} yet.`;
-    if (event.kind === 'thrown') this.said = 'Thrown back: you can fly over that, but not land on it.';
+    // From here on the hint has something better to say.
+    const first = this.guide.level === 0;
+    if (first && event.kind === 'blocked' && this.maze.isAtDoor) this.said = this.maze.holdsKey ? 'A locked door, and you hold a key.' : 'A locked door. There must be a key.';
+    if (first && event.kind === 'locked') this.said = `You have not found ${id} yet.`;
+    if (first && event.kind === 'thrown') this.said = 'Thrown back: you can fly over that, but not land on it.';
     if (event.secret) this.said = `A secret! ${this.maze.save.secrets.length} of ${SECRETS.length}.`;
     if (event.end) this.said = 'This is as far as the maze goes for now. The map takes you back to any part of it.';
-  }
-
-  /** The newest motion you have not used yet, or after a few tries the last one you found. */
-  private hint(): string {
-    const { unused, owned } = this.maze.save;
-    const about = unused.at(-1) ?? (this.failures >= TRIES_BEFORE_HINT ? owned.at(-1) : undefined);
-    if (!about) return '';
-    return FIRST_KEYS.includes(about) ? FIRST_HINT : KEY_HINTS[about]!;
   }
 
   private light(from: Point, event: MazeEvent) {
@@ -176,10 +201,11 @@ export class MazeView {
   }
 
   private renderStatus() {
-    this.message.textContent = this.said || this.hint();
+    this.message.textContent = this.said || this.guide.text;
     this.status.innerHTML = `
       <span class="mode">NORMAL</span>
       <span class="moves">${escapeHtml(AREAS[this.maze.area].name)}</span>
+      ${this.maze.holdsKey ? '<span class="held">key</span>' : ''}
       <span class="buffer">${escapeHtml(this.input.displayBuffer)}</span>`;
   }
 
@@ -190,7 +216,14 @@ export class MazeView {
   private keypadState(): KeypadState {
     const { owned, unused } = this.maze.save;
     if (this.input.awaitsCharacter) return { mode: 'target', characters: this.charactersAhead() };
-    return { mode: 'commands', unlocked: new Set(owned), fresh: unused };
+    const commands = (finds: Find[]) => finds.filter((find): find is CommandId => find !== 'farjump' && find !== 'phase');
+    const next = this.guide.next;
+    return {
+      mode: 'commands',
+      unlocked: new Set(commands(owned)),
+      fresh: next ? [next[0]] : commands(unused),
+      undo: this.input.displayBuffer === '',
+    };
   }
 
   /** What a find could land on: everything to the right, up to the wall. */

@@ -77,6 +77,34 @@
   background: radial-gradient(circle, #bd90ea 1px, transparent 1.8px) #3c2454;
 }
 
+/* Lamplight on raw rock. */
+.area-5.wall {
+  --front: #8a5320;
+  --deep: #452a10;
+  background: #160d05;
+  color: #eda55a;
+}
+
+.area-5.floor:not(.player) {
+  background: radial-gradient(circle, #dd9950 1px, transparent 1.8px) #50310f;
+}
+
+/* Cold cut stone. */
+.area-6.wall {
+  --front: #5d6a74;
+  --deep: #2d343a;
+  background: #0c0f11;
+  color: #b9c8d3;
+}
+
+.area-6.floor:not(.player) {
+  background: radial-gradient(circle, #a9bac6 1px, transparent 1.8px) #333d45;
+}
+
+#maze-root .held {
+  color: var(--hot);
+}
+
 /* ---------- A motion lying on the floor ---------- */
 
 .cell.motion {
@@ -202,6 +230,12 @@
   padding: 0;
   display: grid;
   gap: 6px;
+}
+
+.map-again {
+  width: 100%;
+  min-height: 44px;
+  margin-bottom: 12px;
 }
 
 .map-area {

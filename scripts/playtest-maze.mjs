@@ -4,7 +4,7 @@
 // Needs the app running, like playtest.mjs. PICTURES=some/folder also saves
 // screenshots along the way.
 import { chromium } from 'playwright';
-import { shortestWalk } from '../test/maze-search.ts';
+import { shortestWalk } from '../src/maze/way.ts';
 
 const BASE_URL = process.env.BASE_URL || 'http://localhost:5173/';
 const PICTURES = process.env.PICTURES;
@@ -42,6 +42,45 @@ const layoutProblems = (page) =>
     }
     return problems;
   });
+
+/** The same, once the camera has had the time it takes to arrive. */
+async function settledProblems(page) {
+  let problems = await layoutProblems(page);
+  for (let wait = 0; problems.length && wait < 15; wait++) {
+    await page.waitForTimeout(100);
+    problems = await layoutProblems(page);
+  }
+  return problems;
+}
+
+/** Someone who does not know what to do: the hint, the step back and the room's restart. */
+async function beLost(page, press, tap, picture) {
+  const message = () => page.locator('.message').textContent();
+  const place = () => page.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem('nvim-trainer-maze:save')).at));
+  await page.clock.install();
+  await page.goto(new URL('maze.html', BASE_URL).href);
+  await tap('#enter');
+  await press('l');
+  await press('h');
+  const before = await place();
+  await press('l');
+  await press('u');
+  assert(before === (await place()), 'u takes back a move');
+  await page.clock.fastForward(21_000);
+  assert(/^Something new lies/.test(await message()), `after a pause the hint says where to look: ${await message()}`);
+  await page.clock.fastForward(25_000);
+  assert(/^Press l, 2 times/.test(await message()), `and then what to press: ${await message()}`);
+  await picture('hint');
+  const problems = await layoutProblems(page);
+  assert(problems.length === 0, `the hint fits ${problems.join('; ')}`);
+  await press('l');
+  await press('l');
+  for (let i = 0; i < 3; i++) await press('l');
+  await tap('#map-btn');
+  assert((await page.locator('.map-area').count()) === 1, 'the map lists only where you have been');
+  await tap('.map-again');
+  assert(before === (await place()), 'the map starts the room again');
+}
 
 const browser = await chromium.launch();
 try {
@@ -83,9 +122,7 @@ try {
         await page.locator('#enter')[touch ? 'tap' : 'click']();
         assert((await area()) === last, `one press goes on where you stood: ${last}`);
       }
-      // Give the camera time to arrive.
-      await page.waitForTimeout(i % 5 ? 0 : 450);
-      if (i % 5 === 0) for (const problem of await layoutProblems(page)) problems.add(problem);
+      if (i % 5 === 0) for (const problem of await settledProblems(page)) problems.add(problem);
     }
     assert((await page.locator('.message').textContent()).startsWith(END), `${WALK.length} commands lead from the first tile to the last`);
     assert(problems.size === 0, `you stay in the middle, and all text and keys fit ${[...problems].join('; ')}`);
@@ -94,7 +131,7 @@ try {
 
     if (touch) await page.locator('#map-btn').tap();
     else await page.keyboard.press('M');
-    assert((await page.locator('.map-area').count()) === 5, 'the map shows the five areas');
+    assert((await page.locator('.map-area').count()) === 7, 'the map shows all seven areas');
     await picture('map');
     const before = await page.evaluate(() => localStorage.getItem('nvim-trainer-maze:save'));
     await page.keyboard.press('l');
@@ -106,6 +143,8 @@ try {
     await page.waitForTimeout(400);
     await picture('trail');
     assert(await page.evaluate(() => Object.keys(localStorage).every((key) => key.startsWith('nvim-trainer-maze:'))), "the levels' progress is left alone");
+    await page.evaluate(() => localStorage.clear());
+    await beLost(page, press, (selector) => page.locator(selector)[touch ? 'tap' : 'click'](), picture);
     assert(errors.length === 0, `no errors ${errors.join('; ')}`);
     await page.close();
   }
