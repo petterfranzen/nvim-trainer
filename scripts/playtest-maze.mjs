@@ -71,7 +71,7 @@ async function beLost(page, press, tap, picture) {
   await page.clock.fastForward(25_000);
   assert(/^Press l, 2 times/.test(await message()), `and then what to press: ${await message()}`);
   await picture('hint');
-  const problems = await layoutProblems(page);
+  const problems = await settledProblems(page);
   assert(problems.length === 0, `the hint fits ${problems.join('; ')}`);
   await press('l');
   await press('l');
