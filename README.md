@@ -138,8 +138,8 @@ needs) and runs every playtest against it. Only on `main`, and only if all of
 them pass, the `publish` job puts it at
 `ghcr.io/petterfranzen/nvim-trainer:sha-<first 7 of the commit>`, and moves the
 tag `live` to the same image. The server runs whatever `live` points to, so a
-merge goes out by itself. Running CI again for an older commit on `main` moves
-`live` back to that commit.
+merge goes out by itself. Only the newest commit on `main` is published; to go
+back to an older version, revert on `main`.
 
 To try it at home:
 

@@ -81,7 +81,7 @@ jobs:
       - name: Playtest (the maze)
         run: npm run playtest:maze
 
-  # The server waits for a check run with this name on the commit.
+  # Puts the tested commit on ghcr.io, where the server picks it up.
   publish:
     name: publish
     needs: blackbox
@@ -92,6 +92,12 @@ jobs:
       contents: read
       packages: write
     steps:
+      # Running CI again for an older commit must not put an old version live.
+      - name: Stop unless this is the newest commit on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
