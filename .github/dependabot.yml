@@ -1,4 +1,4 @@
-# Monthly PRs for the actions CI uses and for the npm packages. A release has
+# Monthly PRs for the actions CI uses, the npm packages and the base images. A release has
 # to be a day old before it is proposed, so one that is pulled quickly never
 # gets here.
 version: 2
@@ -15,3 +15,11 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: monthly }
+    cooldown: { default-days: 1 }
+    ignore:
+      # Node in the image and in ci.yml move together, by hand.
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]

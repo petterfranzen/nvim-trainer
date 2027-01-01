@@ -48,7 +48,7 @@ async function main() {
     // The share picture's address is a full one, as sharing needs; look the file up here.
     const share = attr('meta[property="og:image"]', 'content');
     return {
-      share: share.startsWith('https://petterfranzen.github.io/nvim-trainer/') && (await size(share.split('/').pop())),
+      share: share.startsWith('https://') && (await size(new URL(share).pathname)),
       touch: await size(attr('link[rel="apple-touch-icon"]', 'href')),
       icon: await size(attr('link[rel="icon"]', 'href')).then(() => 'loads'),
     };

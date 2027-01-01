@@ -15,6 +15,7 @@ const repoRoot = resolve(here, '..');
 function el() {
   return {
     innerHTML: '',
+    children: [],
     textContent: '',
     classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
     contains: () => false,

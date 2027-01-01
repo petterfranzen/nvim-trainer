@@ -56,7 +56,7 @@ function showTitle() {
           : `<p class="touch-note">No keyboard? Play with keys on the screen.</p>
       <p class="keys-note">${KEYS_NOTE}</p>`
       }
-      <a class="title-link" href="levels.html">Play the 19 levels instead</a>
+      <a class="title-link" href="/levels.html">Play the 19 levels instead</a>
       ${
         save
           ? `<button class="btn secondary" id="restart">Start over</button>

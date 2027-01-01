@@ -14,7 +14,7 @@ describe('tilesBetween', () => {
 });
 
 describe('Glow', () => {
-  const layer = { innerHTML: '' };
+  const layer = { innerHTML: '', children: [] };
   const lit = (kind: string) => layer.innerHTML.split(`class="${kind}"`).length - 1;
   let glow: Glow;
 
@@ -34,7 +34,7 @@ describe('Glow', () => {
     glow.mark('ring', { x: 0, y: 0 });
     vi.advanceTimersByTime(200);
     glow.mark('bump', { x: 1, y: 0 });
-    expect(layer.innerHTML).toContain('class="ring" style="left:0%;top:0%;width:10%;height:20%;animation-delay:-200ms"');
+    expect(layer.innerHTML).toContain('class="ring" data-style="left:0%;top:0%;width:10%;height:20%;animation-delay:-200ms"');
   });
 
   it('lets go of tiles that have gone dark', () => {

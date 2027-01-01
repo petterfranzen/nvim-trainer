@@ -11,8 +11,8 @@ by then take you on, and a test proves that for every one of them.
 The 19 levels this began as are still there, on their own page: "Play the 19
 levels instead" on the title screen, or `levels.html`.
 
-**Play it: <https://petterfranzen.github.io/nvim-trainer/>** (once Pages is
-switched on, see "Publishing")
+**Play it: <https://vim.marblehouse.tech/>** (once the server runs it, see
+"Publishing")
 
 ## Why this exists
 
@@ -55,6 +55,7 @@ npm run playtest       # headless Playwright run through all 19 levels
 npm run playtest:thumb # all 19 levels again, by tapping the on-screen keys, on five phone sizes; and nothing is pressed by accident
 npm run playtest:edge  # headless check of locked-command feedback, save/continue, the finder, and backtracking
 npm run invariants     # prove each level's rule: no earlier command can skip it, and the chasm/phase gates hold
+npm run check:site     # check the image: both pages load, and the headers are right
 npm run pictures       # redraw the share picture and phone icon in public/
 npm test               # vitest unit tests (no browser needed)
 ```
@@ -124,12 +125,34 @@ them there.
 
 ## Publishing
 
-Every push to `main` that passes CI is published to GitHub Pages: the
-playtests run against the finished build, served from `/nvim-trainer/`, and
-those same files go online. It needs one manual step, once: **Settings >
-Pages > Source: GitHub Actions**. Until then CI stays green, publishing is
-skipped, and the run says why. After switching it on, press **Run workflow**
-on the CI workflow, or just wait for the next push.
+The game is a handful of static files in an nginx image, and lives at the root
+of its own address. That address is set in one place, `.env`.
+
+```mermaid
+flowchart LR
+  A[push to main] --> B[build the image] --> C[play the whole game in it] --> D[ghcr.io, tag sha-abc1234] --> E[the server runs it]
+```
+
+CI starts the image with the server's limits (64 MB and only the rights nginx
+needs) and runs every playtest against it. Only on `main`, and only if all of
+them pass, the `publish` job puts it at
+`ghcr.io/petterfranzen/nvim-trainer:sha-<first 7 of the commit>`. There is no
+`latest`: the server names the commit it runs.
+
+To try it at home:
+
+```bash
+docker build -t vim-quest .
+docker run --rm -p 8080:80 --memory 64m --cap-drop ALL \
+  --cap-add CHOWN --cap-add SETGID --cap-add SETUID vim-quest
+BASE_URL=http://localhost:8080/ npm run check:site
+```
+
+- Port 80 in the container; `GET /healthz` answers 200.
+- Pages are checked for a new version on every visit; files under `/assets/`
+  have a hash in their name and are kept for a year.
+- `security-headers.conf` lets the pages load only their own files. Inline
+  scripts and styles are refused, so don't put a `style="..."` in the HTML.
 
 ## How to play
 
@@ -354,6 +377,9 @@ close the run with the character finds:
 ```
 index.html              - the maze: page, title and the text shown when a link is shared
 levels.html             - the same for the 19 levels
+.env                    - the address of the game
+Dockerfile              - the image: builds the game and serves it
+nginx.conf, security-headers.conf - how the image serves it
 public/                 - icons and share picture
 src/
   maze/
@@ -394,9 +420,11 @@ scripts/
   playtest-thumb.mjs     - the same solutions, tapped on the on-screen keys at five phone sizes
   solutions.mjs          - the keys that solve each level, shared by the two above
   playtest-edge.mjs      - headless check of locked commands, save/continue, the finder, and backtracking
+  check-site.mjs         - checks the running image: pages, headers and caching
   pictures.mjs           - draws the share picture and the phone icon
   invariants.mjs         - level-rule proofs: no earlier command skips a level, chasm/phase gates hold
 test/                   - vitest unit tests
+docs/maze.webp          - the maze alone, without title or keys, for the portfolio; not part of the site
 ```
 
 ## Design decisions worth a second opinion
