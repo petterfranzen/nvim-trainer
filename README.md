@@ -130,14 +130,16 @@ of its own address. That address is set in one place, `.env`.
 
 ```mermaid
 flowchart LR
-  A[push to main] --> B[build the image] --> C[play the whole game in it] --> D[ghcr.io, tag sha-abc1234] --> E[the server runs it]
+  A[push to main] --> B[build the image] --> C[play the whole game in it] --> D[ghcr.io, tags sha-abc1234 and live] --> E[the server runs it]
 ```
 
 CI starts the image with the server's limits (64 MB and only the rights nginx
 needs) and runs every playtest against it. Only on `main`, and only if all of
 them pass, the `publish` job puts it at
-`ghcr.io/petterfranzen/nvim-trainer:sha-<first 7 of the commit>`. There is no
-`latest`: the server names the commit it runs.
+`ghcr.io/petterfranzen/nvim-trainer:sha-<first 7 of the commit>`, and moves the
+tag `live` to the same image. The server runs whatever `live` points to, so a
+merge goes out by itself. Running CI again for an older commit on `main` moves
+`live` back to that commit.
 
 To try it at home:
 
@@ -381,6 +383,7 @@ levels.html             - the same for the 19 levels
 Dockerfile              - the image: builds the game and serves it
 nginx.conf, security-headers.conf - how the image serves it
 public/                 - icons and share picture
+docs/portfolio.webp     - a picture of the maze for elsewhere; not part of the site
 src/
   maze/
     world.ts           - the map, its areas, secrets and hints

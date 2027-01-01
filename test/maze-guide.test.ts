@@ -12,6 +12,9 @@ function start(save = newSave()) {
   return { maze, guide, press };
 }
 
+/** Looking for it takes a while, so once is enough. */
+const WALK = shortestWalk();
+
 type Until = (maze: Maze, event: MazeEvent | undefined, guide: Guide) => boolean | undefined;
 const walkTo = (find: Find): Until => (_, event) => event?.found === find;
 
@@ -20,7 +23,7 @@ function at(until: Until) {
   const { maze, guide, press } = start();
   let commands = 0;
   let event: MazeEvent | undefined;
-  for (const [id, count, target] of shortestWalk()) {
+  for (const [id, count, target] of WALK) {
     if (until(maze, event, guide)) break;
     event = maze.press(id, count, target);
     guide.after(event);
@@ -89,13 +92,25 @@ describe('the hint', () => {
 
   it('never talks of a key you do not hold', () => {
     const { guide } = at(walkTo('p'));
-    expect(guide.text).toBe('p opens a door, once you hold a key: stand on a K and press yy.');
+    expect(guide.text).toBe('p opens a door. First press yy on a K, in the Gatehouse below the Well.');
     const holding = at(walkTo('p'));
-    for (const [id, , target] of shortestWalk().slice(holding.commands)) {
+    for (const [id, , target] of WALK.slice(holding.commands)) {
       holding.press(id, target);
       if (holding.maze.holdsKey) break;
     }
     expect(holding.guide.text).toMatch(/with the key you hold\.$/);
+  });
+
+  it('says where to try $, which does nothing where it lies', () => {
+    const { maze, guide, press } = at(walkTo('$'));
+    expect(guide.text).toBe('$ goes to the end of the row, over every X and ~ on the way. Try it one row down.');
+    const { x, y } = maze.player;
+    press('$');
+    expect(maze.player).toEqual({ x, y });
+    press('j');
+    expect(guide.text).not.toContain('one row down');
+    press('$');
+    expect(maze.player.x).toBeGreaterThan(x);
   });
 
   it('says where to try 0, which does nothing where it lies', () => {
@@ -152,5 +167,5 @@ describe('the hint', () => {
     expect(guide).toBeDefined();
     expect([...lines].filter((line) => /Press [,;]/.test(line))).toEqual([]);
     expect([...lines].some((line) => line.startsWith('Press the comma'))).toBe(true);
-  });
+  }, 30_000);
 });

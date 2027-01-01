@@ -107,13 +107,16 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # One tag per commit, sha-<first 7>, and nothing that moves.
+      # sha-<first 7> stays with its commit. The server follows `live`, which
+      # moves to this image, so this job must run only on main, after blackbox.
       - name: Name the image
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ghcr.io/${{ github.repository }}
-          tags: type=sha,format=short
+          tags: |
+            type=sha,format=short
+            type=raw,value=live
           flavor: latest=false
 
       - name: Build and push
